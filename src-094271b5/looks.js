@@ -123,10 +123,10 @@ function ship(words) {
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb070').multiplyScalar(2.5) })); bulb.position.copy(lamp.position); g.add(lamp, bulb);
   // A grating lit from below.
   const grid = (bar, hole) => painted(128, 128, (c) => { c.fillStyle = bar; c.fillRect(0, 0, 128, 128); c.fillStyle = hole; for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) c.fillRect(6 + x * 64, 6 + y * 32, 52, 18); }, [70, 70]);
-  const grate = floor(new THREE.MeshStandardMaterial({ map: grid('#262c30', '#020304'), roughness: 0.72, metalness: 0.25, emissiveMap: grid('#000', '#fff'), emissive: '#1f6f86', emissiveIntensity: 0.55 }));
+  const grate = floor(new THREE.MeshStandardMaterial({ map: grid('#171c1d', '#020304'), roughness: 0.72, metalness: 0.25, emissiveMap: grid('#000', '#fff'), emissive: '#0f5a40', emissiveIntensity: 0.16 }));
   g.add(grate);
   // Seen as code the room steps back, so the machine keeps its shape.
-  g.userData.tick = (t, seen) => { glass.uniforms.time.value = t; grate.material.emissiveIntensity = 0.55 - 0.5 * seen; hull.material.color.setScalar(1 - 0.75 * seen); };
+  g.userData.tick = (t, seen) => { glass.uniforms.time.value = t; grate.material.emissiveIntensity = 0.16 - 0.12 * seen; hull.material.color.setScalar(1 - 0.75 * seen); };
   return g;
 }
 

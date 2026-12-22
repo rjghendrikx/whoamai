@@ -26,7 +26,7 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
   const box = document.getElementById('hall'), tale = h('p', { id: 'tale' }), note = h('p', { id: 'note' }), tools = h('div', { id: 'tools' });
   box.replaceChildren(tale, note, tools);
 
-  let active = false, mode = 'desk', here = room, next = null, move = null, path = [], doors = [], over = -1, heat = 3, typed = 0, luck = null, time = 0, told = false;
+  let active = false, mode = 'desk', here = room, next = null, move = null, path = [], doors = [], over = -1, heat = 3, typed = 0, luck = null, time = 0, told = false, through = false;
   const words = () => path.map((i) => data.words[i]), text = (n = path.length) => data.text + words().slice(0, n).join(''), wall = () => walls[path.length % 2];
   const list = (n) => { // the 200 words of the wall after n choices
     const flat = n ? data.walls[path.slice(0, n).join(' ')] : data.heats[heat][1];
@@ -49,7 +49,7 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
     mode = 'choose'; over = -1;
     tell(TELL[path.length]);
     const knob = !path.length && h('label', { className: 'heat' }, 'Voorzichtig', h('input', { type: 'range', min: 0, max: HEATS.length - 1, step: 1, value: heat, ariaLabel: 'Temperatuur', oninput: (e) => warm(+e.target.value) }), 'Wild');
-    buttons(button('Laat het lot kiezen', chance, true), knob, path.length > 0 && button('Terug naar het bureau', back));
+    buttons(button('Laat het lot kiezen', chance, true), knob, path.length > 0 && button('Open de machine', () => { through = true; back(); }));
   }
   function warm(k) {
     heat = k; const old = [...here.words]; hangWords(here, 0); const kinds = new Set(here.words).size;
@@ -115,10 +115,12 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
     mode = 'desk'; here = room; room.write(text(), told);
     if (told) {
       tell(path.length ? 'Niemand had dit bedacht voordat jij koos. Het model gaf bij elke stap alleen kansen. Maar waar komen die kansen vandaan?' : 'Het model geeft bij elke stap alleen kansen. Maar waar komen die kansen vandaan?');
+      if (through) { through = false; buttons(); move = { t: -2.4, run() {}, end: leave }; return; }
       buttons(button('Open de machine', leave, true), button('Nog een verhaal', () => { told = false; path = []; typed = 0; start(); }));
     }
   }
-  function leave() { // the last door leads into the machine itself
+  function leave() {
+    through = false; // the last door leads into the machine itself
     onOpen(); told = true;
     if (here !== room) { here = room; room.stand(); room.write(text(), false); }
     mode = 'dive'; buttons(); note.textContent = ''; tale.replaceChildren(); next = machine; doors = [];

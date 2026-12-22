@@ -92,6 +92,7 @@ option { color: #111; background: #fff; }
 .grid { display: grid; grid-template-columns: max-content repeat(var(--n), minmax(.8rem, 2.6rem)); gap: 2px; font-size: .82rem; line-height: 1.05rem; } .grid span { padding-right: .6rem; text-align: right; color: var(--soft); } .grid i { background: color-mix(in srgb, var(--act) calc(var(--w) * 45%), #0a1a11); } .grid .new { background: color-mix(in srgb, var(--good) calc(25% + var(--w) * 75%), #0a1a11); } .grid .shut, .grid .later { background: none; }
 .inside #sheet { visibility: hidden; }
 
+#deeper, #cut { margin: 0 .5rem .3rem 0; } #cut { display: block; margin-bottom: .9rem; } #deeper { color: var(--soft); }
 /* Falling code: numbers you can count. */
 .fall { display: block; width: 100%; } .names { list-style: none; display: flex; gap: 5px; margin: .35rem 0 0; padding: 0; min-height: 2.6rem; font: 400 .82rem/1.35 "Martian Mono", monospace; font-stretch: 75%; color: var(--act); }
 .names li { flex: var(--n) 0 0; min-width: 0; white-space: nowrap; } .names b { display: block; font-weight: 700; font-size: 1.15em; } .names .answer, .chance .answer { color: var(--good); } .names .rest { color: var(--soft); text-align: right; }
@@ -115,7 +116,7 @@ option { color: #111; background: #fff; }
 .heat { display: flex; align-items: center; gap: .6rem; font-size: 1rem; } .heat input { width: 11rem; accent-color: #b9ffc9; }
 
 @media (max-width: 46rem) {
-  .bridge .m small { display: none; } #sum { margin-bottom: .9rem; }
+  .bridge .m small { display: none; } 
   .beside { flex-direction: column; gap: 1rem; } .beside > * { width: 100%; flex: none; }
   #sheet { position: static; max-height: none; padding: .8rem 0 0; background: none; font-size: .95rem; } #sheet th { font-size: .8rem; }
   #line.bent .before { font-size: 1.05rem; } #line.bent :is(.last, b) { font-size: 1.6rem; } #line.bent .before + .last { margin-top: 1.7rem; } .names li { flex: 1 1 auto; } .names li:empty { display: none; } .chance button { flex: none; } #line.bent .wires { opacity: .4; }

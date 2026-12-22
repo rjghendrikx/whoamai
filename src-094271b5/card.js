@@ -25,7 +25,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
   let sliding = false, reading = 0;
   const element = document.getElementById('card');
   let stop = 0, answer = null, view = 'tour', part = null; // view: 'tour' or 'part'
-  let fault = null, tried = null, proof = null, typed = '', problem = '', heat = 1;
+  let deeper = false, fault = null, tried = null, proof = null, typed = '', problem = '', heat = 1;
   const here = () => STOPS[stop], prompt = () => state.sentence ?? PROMPTS[state.prompt], waiting = () => !!here().ask && answer === null;
 
   const answers = {}; // what the visitor guessed, so going back shows it again
@@ -38,7 +38,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     const s = here();
     fault = s.fault ? { ring: FAULTS[0], found: false } : null;
     set({ open: !s.closed, prompt: s.prompt, sentence: null, focus: s.focus ?? null, out: {}, hidden: fault?.ring ?? null, hint: null, guess: !!s.guess, upto: null,
-      veiled: waiting() && !s.shown, ...home(), hold: !!s.closed, swap: s.swap ? s.cable : null, ...(answer !== null && s.then) }, { replay: true });
+      veiled: waiting() && !s.shown, ...home(), hold: !!s.closed, swap: s.swap ? s.cable : null, cabled: false, quiet: !!s.swap, ...(answer !== null && s.then) }, { replay: true });
     element.scrollTop = 0;
     if (s.closed) enter(from === 1);
   }
@@ -51,15 +51,16 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
   // Put another word in the sentence; without a name it is the next one. And the cable that fetches it, which can be cut.
   function swapTo(w) {
     if (waiting()) return nudge();
-    const all = here().swap; set({ prompt: w ?? all[(all.indexOf(state.prompt) + 1) % all.length], out: {}, focus: null, guess: true }, { replay: true });
+    const all = here().swap; set({ prompt: w ?? all[(all.indexOf(state.prompt) + 1) % all.length], out: {}, focus: null, guess: true, cabled: true, quiet: false }, { replay: true });
   }
+  const small = () => matchMedia('(max-width: 46rem)').matches;
   const cutting = () => { const s = here(), k = s.cable && `h${s.cable.join('.')}`, out = Object.keys(state.out); return out.length === 1 && out[0] === k; };
   function swaps({ swap, cable }) {
     const d = prompt(), noun = word(d.answer), cut = cutting(), run = shown(), wires = Math.round(d.look(...cable, d.tokens.length - 1)[d.tokens.indexOf(d.answer)] * 100);
     return [
       h('div', { className: 'swap', role: 'group', 'aria-label': 'Verwissel het woord' }, swap.map((w) => button(w, () => swapTo(w), { 'aria-pressed': w === state.prompt }))),
-      p(!cut ? `Dit is één kabel van honderd draden. ${wires} ervan liggen op ${noun}.` : run ? `Zonder kabel zakt ${noun} van ${percent(d.runs[''].p)} naar ${percent(run.p)}. Er zijn meer kabels, dus helemaal weg is het niet.` : ''),
-      button(cut ? 'Sluit weer aan' : 'Knip de kabel', () => pulled(cut ? {} : { [`h${cable.join('.')}`]: 1 }), { className: 'do', id: 'cut' }),
+      ...(!state.cabled ? [] : [p(!cut ? `Dit is één kabel van honderd draden. ${wires} ervan liggen op ${noun}.` : run ? `Zonder kabel zakt ${noun} van ${percent(d.runs[''].p)} naar ${percent(run.p)}. Er zijn meer kabels, dus helemaal weg is het niet.` : ''),
+      button(cut ? 'Sluit weer aan' : 'Knip de kabel', () => pulled(cut ? {} : { [`h${cable.join('.')}`]: 1 }), { className: 'do', id: 'cut' })]),
     ];
   }
   function inspect(id) {
@@ -139,7 +140,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
       h('div', { className: 'options' }, s.options.map((o, i) => (answer === null || i === s.right || i === answer) && button(o, () => {
         answer = answers[stop] = i; if (i === s.right) cheer(); set({ veiled: false, out: {}, ...s.then }, { replay: !!s.then }); element.scrollTop = 0;
       }, { disabled: answer !== null, className: answer === null ? '' : `${i === s.right ? 'right' : ''} ${i === answer ? 'picked' : ''}` }))),
-      ...(waiting() ? [] : s.reveal.map((t, i) => (i ? p(t) : h('p', {}, h('b', { className: 'verdict' }, answer === s.right ? 'Goed gezien. ' : 'Toch niet. '), t)))),
+      ...(waiting() ? [] : s.reveal.slice(0, deeper ? 9 : 1).map((t, i) => (i ? p(t) : h('p', {}, h('b', { className: 'verdict' }, answer === s.right ? 'Goed gezien. ' : 'Toch niet. '), t)))),
       s.swap && !waiting() && swaps(s),
     ];
   }
@@ -198,13 +199,13 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
       ...(s.bench ? bench() : []),
       won && [p(s.solved, 'ask'), p(shown().p > 0.485 ? `${word(prompt().answer)} staat op ${percent(shown().p)}. Van alle losse onderdelen helpt er bij ons geen meer dan dit.`
         : `${word(prompt().answer)} staat op ${percent(shown().p)}. Met één andere ingreep haal je ${percent(prompt().runs['h10.7'].p)}. Zet terug en zoek de kop die namen omlaag duwt.`)],
-      s.sheet && !waiting() && (s.late || !Object.keys(state.out).length || cutting()) && matchMedia('(max-width: 46rem)').matches && button(s.sheet === 'fall' ? 'Bekijk de kansen' : 'Bekijk de som', () => sheet.element.scrollIntoView({ behavior: 'smooth', block: 'start' }), { className: 'do', id: 'sum' }),
       ...(waiting() || s.fault || s.bench || s.evidence ? [] : [
-        state.focus?.[0] === 'a' && s.sheet !== 'memory' && reader(),
+        deeper && state.focus?.[0] === 'a' && s.sheet !== 'memory' && reader(),
         s.dial && dial(),
         s.pull && lever(!part || part[0] === 'h' || ABOUT[part] ? s.pull : part),
         h('div', { id: 'live' }),
       ]),
+      s.ask && !waiting() && button(deeper ? 'Minder diep' : 'Dieper', () => { deeper = !deeper; render(); if (deeper && small()) (element.contains(sheet.element) && !sheet.element.hidden ? sheet.element : element.querySelector('#deeper')).scrollIntoView({ behavior: 'smooth', block: 'start' }); }, { className: 'do', id: 'deeper', 'aria-expanded': deeper }),
       h('div', { className: 'nav' },
         h('span', { className: 'count' }, stop ? s.part : ''),
         stop > 0 && button('Terug', () => go(stop - 1)),
@@ -238,7 +239,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     if (won !== wasWon) { wasWon = won; if (won) { view = 'tour'; render(); return; } }
     if (!box) return;
     const parts = view === 'part' ? (part === 'output' || Object.keys(state.out).length ? outcome() : [])
-      : fault?.found ? (Object.keys(state.out).length ? outcome() : []) : s.fault ? [steps(shown(), 'Deze machine')] : s.scrub && !Object.keys(state.out).length ? [LIVE.scrub()] : (s.guess && s.sheet !== 'fall') || s.bench || Object.keys(state.out).length ? outcome() : [];
+      : fault?.found ? (Object.keys(state.out).length ? outcome() : []) : s.fault ? [steps(shown(), 'Deze machine')] : s.scrub && !Object.keys(state.out).length ? [LIVE.scrub()] : (deeper && s.guess && s.sheet !== 'fall') || s.goal || s.bench || Object.keys(state.out).length ? outcome() : [];
     if (s.scrub && view === 'tour' && !Object.keys(state.out).length && box.querySelector('output')) { box.querySelector('output').textContent = (state.upto ?? 11) + 1; box.querySelector('input').value = state.upto ?? 11; return; }
     box.replaceChildren(...parts.filter(Boolean));
     const range = element.querySelector('.slider:not(#live *) input');
@@ -248,7 +249,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
   }
   // Which worksheet belongs here: the stop's own, or that of the ring you opened. Only measured sentences have one.
   function showSheet() {
-    const s = here(), kind = view === 'part' ? (part[0] === 'h' || Object.keys(state.out).length || (state.hidden && part === 'output') ? null : { a: 'attend', m: 'neurons', t: 'pieces', o: 'exit' }[part[0]] ?? null) : (waiting() && !s.shown) || (waiting() && s.sheet !== 'fall') || (Object.keys(state.out).length && !s.late && !cutting()) ? null : s.sheet;
+    const s = here(), kind = view === 'part' ? (part[0] === 'h' || Object.keys(state.out).length || (state.hidden && part === 'output') ? null : { a: 'attend', m: 'neurons', t: 'pieces', o: 'exit' }[part[0]] ?? null) : (waiting() && !s.shown) || (waiting() && s.sheet !== 'fall') || (Object.keys(state.out).length && !s.late && !cutting()) || (!deeper && s.sheet !== 'fall') ? null : s.sheet;
     const block = view === 'tour' && s.late ? { focus: s.focus } : {};
     sheet.open(kind ?? null, prompt(), state.sentence ? null : state.prompt, { step: s.step ?? 0, at: view === 'part' ? part : cutting() ? 'cut' : stop, cut: cutting(), ...block });
   }

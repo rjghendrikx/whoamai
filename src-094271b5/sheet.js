@@ -36,7 +36,7 @@ const SHEETS = {
     return [
       canvas,
       h('ul', { className: 'names' }, g.map((k) => h('li', { style: `--n:${k.n}`, className: k.rest ? 'rest' : k.w === d.answer ? 'answer' : '' }, k.rest ? ['al het andere', h('b', {}, `${k.n}%`)] : k.n * 8 > Math.max(word(k.w).length, 5) * 6.4 && [word(k.w), h('b', {}, percent(odds[k.w]))]))),
-      h('div', { className: 'chance' }, h('p', {}, drawn === null ? 'Eén kolom is 1%. Het model geeft kansen, het lot kiest.' : ['Het lot koos: ', h('b', { className: all[drawn] === d.answer ? 'answer' : '' }, `${d.text.split(/[.:] /).at(-1)} ${word(all[drawn])}`), '.']), button('Trek er een', act.draw)),
+      h('div', { className: 'chance' }, h('p', {}, drawn === null ? 'Zoals de schermenwand, maar gesorteerd: één kolom is 1%. Het lot kiest.' : ['Het lot koos: ', h('b', { className: all[drawn] === d.answer ? 'answer' : '' }, `${d.text.split(/[.:] /).at(-1)} ${word(all[drawn])}`), '.']), button('Trek er een', act.draw)),
     ];
   },
   // A piece of text becomes 768 numbers, plus 768 for its place.
