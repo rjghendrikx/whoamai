@@ -59,7 +59,7 @@
 </dialog>
 <p id="sorry" hidden><span lang="en">This page needs WebGL 2, and that does not work here. Try another browser, or turn on hardware acceleration.</span><span lang="nl">Deze pagina heeft WebGL 2 nodig, en dat lukt hier niet. Probeer een andere browser, of zet hardwareversnelling aan.</span></p>
 <script type="module">
-  import './src/lang.js';
+  import './src-7c2148b4/lang.js';
   import('./src-7c2148b4/main.js').catch((e) => { console.error(e); document.getElementById('sorry').hidden = false; });
   const about = document.getElementById('colophon');
   document.getElementById('about').addEventListener('click', () => about.showModal());
