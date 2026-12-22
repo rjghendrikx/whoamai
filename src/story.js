@@ -1,7 +1,7 @@
 // The tour. Every stop: predict, do it, see it, and see the sum behind it (sheet.js). Numbers come from the data; tools/export.py verifies the claims.
-import { PROMPTS, percent } from './data.js';
+import { PROMPTS, percent, word } from './data.js';
 
-const { starry, count, letter, reply, mirelda, romeo } = PROMPTS;
+const { starry, count, letter, mirelda, romeo, spoon, bridge } = PROMPTS;
 const says = (d, name = '') => percent(d.runs[name].p);
 const RINGS = Array.from({ length: 24 }, (_, i) => `${i % 2 ? 'm' : 'a'}${i >> 1}`);
 const kept = RINGS.filter((k) => count.runs[k].top[0][0] === count.answer).length;
@@ -38,17 +38,17 @@ export const STOPS = [
       'Dit is het belangrijkste idee van een transformer. Het is geen lopende band waar steeds iets nieuws uitkomt, maar een kladblok waar iedereen op bijschrijft. Wijs een balk aan en zie welke ring het is.'],
   },
   {
-    part: 'Kijken', prompt: 'letter', guess: true, scrub: true, then: { prompt: 'reply' }, title: 'Een brief aan Theo',
-    text: [`Vincent en Theo wonen ver uit elkaar. Vincent schrijft een brief aan… Het model zegt Theo, met ${says(letter)}. Dat is niet veel, maar wel zijn eerste keus.`],
-    ask: 'Nu schrijft Theo de brief. Wat zegt het dan?',
-    options: ['Nog steeds Theo', 'Vincent', 'Het raakt in de war'], right: 1,
-    reveal: [`Vincent, met ${says(reply)}. Eén woord verandert, en het antwoord draait om.`,
-      'Tot en met blok 7 is de gok bij beide zinnen gelijk. In blok 10 springt ineens de naam naar voren. Daarna zakt hij weer: halverwege is het antwoord nog niet af. In blok 10 gaan we kijken.'],
+    part: 'Kijken', prompt: 'spoon', guess: true, shown: true, sheet: 'fall', then: { prompt: 'bridge' }, title: 'Er is geen lepel',
+    text: [`“There is no…” Zonder iets ervoor gokt het: ${word(spoon.bare[0])}, met ${percent(spoon.bare[1])}. Met deze zin ervoor zegt het spoon, met ${says(spoon)}. Kent het de film?`],
+    ask: 'Zet bridge neer in plaats van spoon. Wat zegt het dan?',
+    options: ['Nog steeds spoon', 'bridge', 'Weer evidence'], right: 1,
+    reveal: [`Bridge, met ${says(bridge)}. Geen film nodig: het leest terug in jouw zin.`],
+    cable: [10, 0], swap: ['spoon', 'bridge', 'mirror'], // the head that fetches the word, and the words you can put there
   },
   {
     part: 'Kijken', prompt: 'letter', focus: 'a9', head: 9, sheet: 'attend', title: 'Vraag, sleutel, waarde',
     text: ['Alleen in een zwarte ring raken de stromen elkaar: daar haalt elk stukje informatie op bij eerdere stukjes. Dat doen twaalf koppen naast elkaar. Dit is kop 10 van blok 10, en we kijken vanaf het laatste stukje: “to”.'],
-    ask: 'Een brief aan… Naar welk stukje kijkt deze kop het meest?',
+    ask: '“Vincent wrote a letter to…” Naar welk stukje kijkt deze kop het meest?',
     options: ['letter', 'Vincent', 'Theo'], right: 2,
     reveal: [`Naar Theo, met ${lookAt(letter, 9, 9, ' Theo')}. Hieronder staat hoe dat gaat, in vijf stappen, met de getallen van deze kop. Loop ze door.`,
       'Vraag en sleutel bepalen waar hij kijkt. De waarde bepaalt wat hij meeneemt. Dat verschil wordt straks belangrijk.'],

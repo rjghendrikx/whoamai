@@ -1,5 +1,6 @@
 // Worksheets: the sums behind one step, with the numbers GPT-2 really has at that point. Flat on purpose; the machine shows where, this shows what.
 import { word, percent } from './data.js';
+import { fall, groups } from './fall.js';
 
 const h = (tag, props = {}, ...children) => {
   const el = document.createElement(tag);
@@ -27,6 +28,17 @@ function lights(values, title) {
 }
 
 const SHEETS = {
+  // The odds themselves, as 100 columns of code. Chance picks one.
+  fall(d, deep, { drawn = null, since, cut }, act) {
+    if (cut) deep = deep.cut;
+    const g = groups(deep.columns), all = g.flatMap((k) => k.rest ?? Array(k.n).fill(k.w)), odds = Object.fromEntries(deep.logits.map(([w, v]) => [w, Math.exp(v - deep.logsum)])), canvas = h('canvas', { className: 'fall', role: 'img', 'aria-label': deep.logits.slice(0, 5).map(([w]) => `${word(w)} ${percent(odds[w])}`).join(', ') });
+    fall(canvas, deep.columns, d.answer, { born: since, lit: drawn });
+    return [
+      canvas,
+      h('ul', { className: 'names' }, g.map((k) => h('li', { style: `--n:${k.n}`, className: k.rest ? 'rest' : k.w === d.answer ? 'answer' : '' }, k.rest ? ['al het andere', h('b', {}, `${k.n}%`)] : k.n * 8 > Math.max(word(k.w).length, 5) * 6.4 && [word(k.w), h('b', {}, percent(odds[k.w]))]))),
+      h('div', { className: 'chance' }, h('p', {}, drawn === null ? 'Eén kolom is 1%. Het model geeft kansen, het lot kiest.' : ['Het lot koos: ', h('b', { className: all[drawn] === d.answer ? 'answer' : '' }, `${d.text.split(/[.:] /).at(-1)} ${word(all[drawn])}`), '.']), button('Trek er een', act.draw)),
+    ];
+  },
   // A piece of text becomes 768 numbers, plus 768 for its place.
   pieces(d, deep, { from }, act) {
     const at = (list, i) => list.subarray(i * 768, i * 768 + 768), a = at(deep.embed, from), b = at(deep.place, from);
@@ -130,7 +142,7 @@ export function createSheet({ state, set, inspect }) {
   let kind = null, local = {}, turn = 0;
   const act = {
     from: (i) => set({ from: i }), inspect, point: (id) => set({ hint: id && /^[am]\d/.test(id) ? id : null }),
-    step: (i) => change({ step: i }), heat: (v) => change({ heat: v }), grown: (v) => { playing++; change({ grown: v }); }, cache: (v) => change({ cache: v }),
+    draw: () => change({ drawn: Math.floor(Math.random() * 100) }), step: (i) => change({ step: i }), heat: (v) => change({ heat: v }), grown: (v) => { playing++; change({ grown: v }); }, cache: (v) => change({ cache: v }),
   };
   // Write the sentence piece by piece, so you see the work pile up.
   let playing = 0;
@@ -164,7 +176,7 @@ export function createSheet({ state, set, inspect }) {
       const deep = await loadDeep(name).catch(() => null);
       if (!deep && mine === turn) { kind = held = null; element.hidden = false; element.dataset.kind = ''; element.replaceChildren(h('p', {}, 'De som kon niet worden opgehaald. '), button('Probeer het nog eens', () => this.open(next, d, name, start))); }
       if (!deep || mine !== turn) return;
-      kind = next; held = { d, deep, name, at: start.at }; if (!same) local = { ...start };
+      kind = next; held = { d, deep, name, at: start.at }; if (!same) local = { ...start, since: performance.now() };
       element.hidden = false; element.dataset.kind = kind;
       if (!same) element.replaceChildren();
       if (same && kind === 'sum') return; // it is already there, perhaps still adding up

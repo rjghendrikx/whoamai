@@ -13,6 +13,7 @@ import { createLooks, codePass } from './looks.js';
 import { createCard, nameOf } from './card.js';
 import { createJourney } from './journey.js';
 import { createSheet } from './sheet.js';
+import { cable } from './fall.js';
 
 const { damp, lerp, clamp, smoothstep, degToRad } = THREE.MathUtils;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -309,8 +310,29 @@ function paintResult() {
 function paintLine() {
   if (!shown) return;
   const [w, p] = state.upto === null || state.upto === 11 ? shown.top[0] : [shown.lens[state.upto], null];
-  line.replaceChildren(prompt().text, Object.assign(document.createElement('b'), { textContent: w, className: w === prompt().answer ? 'answer' : '' }),
-    Object.assign(document.createElement('small'), { textContent: p === null ? `na blok ${state.upto + 1}` : percent(p) }));
+  const answer = [Object.assign(document.createElement('b'), { textContent: w, className: w === prompt().answer ? 'answer' : '' }),
+    Object.assign(document.createElement('small'), { textContent: p === null ? `na blok ${state.upto + 1}` : percent(p) })], text = prompt().text, cut = text.toLowerCase().lastIndexOf('there is no');
+  line.classList.toggle('bent', !!state.swap);
+  if (!state.swap) return line.replaceChildren(text, ...answer);
+  // The word that can be changed, the last words on a line of their own, and the cable between them.
+  const last = Object.assign(document.createElement('span'), { className: 'last', textContent: text.slice(cut) }), at = text.indexOf(prompt().answer), noun = prompt().answer.trim();
+  if (!cut) return line.replaceChildren(last, ...answer);
+  const thing = Object.assign(document.createElement('button'), { type: 'button', textContent: noun, title: 'Zet er iets anders neer', onclick: () => card.swapTo() });
+  const wires = Object.assign(document.createElement('canvas'), { className: 'wires' }), before = Object.assign(document.createElement('span'), { className: 'before' });
+  before.append(text.slice(0, at + 1), thing, text.slice(at + 1 + noun.length, cut));
+  line.replaceChildren(wires, before, last, ...answer);
+}
+// The cable grows when the machine has spoken.
+let plugged = 0;
+function plug(dt) {
+  const wires = line.querySelector('.wires'), on = !!wires && line.dataset.said === 'true', cut = Object.keys(state.out).length > 0;
+  if (!wires) { plugged = 0; return; }
+  if (!on) { if (plugged) wires.width = 1; plugged = 0; return; }
+  if (plugged === 1 && wires.dataset.done === `${innerWidth}`) return;
+  plugged = plugged === 1 || reduced.matches ? 1 : Math.min(1, plugged + dt / 0.6);
+  const [b, k] = state.swap, look = prompt().look(b, k, prompt().tokens.length - 1);
+  cable(wires, line.querySelector('button'), line.querySelector('.last'), Math.round(look[prompt().tokens.indexOf(prompt().answer)] * 100), cut ? 0.012 : plugged ** 2 * 0.3 + 0.0001 + (plugged === 1 ? 1 : 0));
+  if (plugged === 1) wires.dataset.done = innerWidth;
 }
 
 // Every change goes through here. `replay` sends the pulse through the machine again.
@@ -516,7 +538,7 @@ function frame(time) {
   const dt = Math.min(timer.getDelta(), 0.05), t = reduced.matches ? 0 : timer.getElapsed();
   const inside = journey.active ? journey.frame(dt, t) : null;
   layout(dt);
-  showGuesses(dt);
+  showGuesses(dt); plug(dt);
   spiral.rotation.x = t * 0.25;
   spiral.visible = !(state.veiled && state.focus === 'position');
   if (fly) {

@@ -2,7 +2,7 @@
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const load = async (name) => (await fetch(new URL(`../data/${name}.json`, import.meta.url))).json();
 
-export const NAMES = ['letter', 'reply', 'starry', 'count', 'west', 'mirelda', 'romeo'];
+export const NAMES = ['letter', 'reply', 'starry', 'count', 'west', 'mirelda', 'romeo', 'spoon', 'bridge', 'mirror'];
 const [position, ...prompts] = await Promise.all(['position', ...NAMES].map(load));
 export const POSITION = position;
 

@@ -38,7 +38,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     const s = here();
     fault = s.fault ? { ring: FAULTS[0], found: false } : null;
     set({ open: !s.closed, prompt: s.prompt, sentence: null, focus: s.focus ?? null, out: {}, hidden: fault?.ring ?? null, hint: null, guess: !!s.guess, upto: null,
-      veiled: waiting() && !s.shown, ...home(), hold: !!s.closed, ...(answer !== null && s.then) }, { replay: true });
+      veiled: waiting() && !s.shown, ...home(), hold: !!s.closed, swap: s.swap ? s.cable : null, ...(answer !== null && s.then) }, { replay: true });
     element.scrollTop = 0;
     if (s.closed) enter(from === 1);
   }
@@ -48,6 +48,20 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
   const next = () => { if (performance.now() - moved > 400) go(Math.min(stop + 1, STOPS.length - 1)); }; // a double click is one step
   // First the guess: point at the question instead of giving it away.
   function nudge() { const box = element.querySelector('.options'); box?.scrollIntoView({ block: 'nearest' }); box?.animate([{ transform: 'none' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'none' }], 260); }
+  // Put another word in the sentence; without a name it is the next one. And the cable that fetches it, which can be cut.
+  function swapTo(w) {
+    if (waiting()) return nudge();
+    const all = here().swap; set({ prompt: w ?? all[(all.indexOf(state.prompt) + 1) % all.length], out: {}, focus: null, guess: true }, { replay: true });
+  }
+  const cutting = () => { const s = here(), k = s.cable && `h${s.cable.join('.')}`, out = Object.keys(state.out); return out.length === 1 && out[0] === k; };
+  function swaps({ swap, cable }) {
+    const d = prompt(), noun = word(d.answer), cut = cutting(), run = shown(), wires = Math.round(d.look(...cable, d.tokens.length - 1)[d.tokens.indexOf(d.answer)] * 100);
+    return [
+      h('div', { className: 'swap', role: 'group', 'aria-label': 'Verwissel het woord' }, swap.map((w) => button(w, () => swapTo(w), { 'aria-pressed': w === state.prompt }))),
+      p(!cut ? `Dit is één kabel van honderd draden. ${wires} ervan liggen op ${noun}.` : run ? `Zonder kabel zakt ${noun} van ${percent(d.runs[''].p)} naar ${percent(run.p)}. Er zijn meer kabels, dus helemaal weg is het niet.` : ''),
+      button(cut ? 'Sluit weer aan' : 'Knip de kabel', () => pulled(cut ? {} : { [`h${cable.join('.')}`]: 1 }), { className: 'do', id: 'cut' }),
+    ];
+  }
   function inspect(id) {
     if (waiting()) return nudge();
     if (fault && !fault.found && !ABOUT[id]) return suspect(id);
@@ -96,6 +110,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
       button(n, () => pulled(looked(n)), { 'aria-pressed': n === out })));
   }
   function outcome() {
+    if (cutting()) return [];
     const run = shown(), names = Object.keys(state.out).filter((k) => state.out[k] > 0.004);
     if (!run) return [];
     const base = prompt().runs[''], amount = names.length === 1 ? state.out[names[0]] : 1;
@@ -125,6 +140,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
         answer = answers[stop] = i; if (i === s.right) cheer(); set({ veiled: false, out: {}, ...s.then }, { replay: !!s.then }); element.scrollTop = 0;
       }, { disabled: answer !== null, className: answer === null ? '' : `${i === s.right ? 'right' : ''} ${i === answer ? 'picked' : ''}` }))),
       ...(waiting() ? [] : s.reveal.map((t, i) => (i ? p(t) : h('p', {}, h('b', { className: 'verdict' }, answer === s.right ? 'Goed gezien. ' : 'Toch niet. '), t)))),
+      s.swap && !waiting() && swaps(s),
     ];
   }
   function faulty() {
@@ -182,7 +198,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
       ...(s.bench ? bench() : []),
       won && [p(s.solved, 'ask'), p(shown().p > 0.485 ? `${word(prompt().answer)} staat op ${percent(shown().p)}. Van alle losse onderdelen helpt er bij ons geen meer dan dit.`
         : `${word(prompt().answer)} staat op ${percent(shown().p)}. Met één andere ingreep haal je ${percent(prompt().runs['h10.7'].p)}. Zet terug en zoek de kop die namen omlaag duwt.`)],
-      s.sheet && !waiting() && (s.late || !Object.keys(state.out).length) && matchMedia('(max-width: 46rem)').matches && button('Bekijk de som', () => sheet.element.scrollIntoView({ behavior: 'smooth', block: 'start' }), { className: 'do', id: 'sum' }),
+      s.sheet && !waiting() && (s.late || !Object.keys(state.out).length || cutting()) && matchMedia('(max-width: 46rem)').matches && button(s.sheet === 'fall' ? 'Bekijk de kansen' : 'Bekijk de som', () => sheet.element.scrollIntoView({ behavior: 'smooth', block: 'start' }), { className: 'do', id: 'sum' }),
       ...(waiting() || s.fault || s.bench || s.evidence ? [] : [
         state.focus?.[0] === 'a' && s.sheet !== 'memory' && reader(),
         s.dial && dial(),
@@ -222,7 +238,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     if (won !== wasWon) { wasWon = won; if (won) { view = 'tour'; render(); return; } }
     if (!box) return;
     const parts = view === 'part' ? (part === 'output' || Object.keys(state.out).length ? outcome() : [])
-      : fault?.found ? (Object.keys(state.out).length ? outcome() : []) : s.fault ? [steps(shown(), 'Deze machine')] : s.scrub && !Object.keys(state.out).length ? [LIVE.scrub()] : s.guess || s.then || s.bench || Object.keys(state.out).length ? outcome() : [];
+      : fault?.found ? (Object.keys(state.out).length ? outcome() : []) : s.fault ? [steps(shown(), 'Deze machine')] : s.scrub && !Object.keys(state.out).length ? [LIVE.scrub()] : (s.guess && s.sheet !== 'fall') || s.bench || Object.keys(state.out).length ? outcome() : [];
     if (s.scrub && view === 'tour' && !Object.keys(state.out).length && box.querySelector('output')) { box.querySelector('output').textContent = (state.upto ?? 11) + 1; box.querySelector('input').value = state.upto ?? 11; return; }
     box.replaceChildren(...parts.filter(Boolean));
     const range = element.querySelector('.slider:not(#live *) input');
@@ -232,9 +248,9 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
   }
   // Which worksheet belongs here: the stop's own, or that of the ring you opened. Only measured sentences have one.
   function showSheet() {
-    const s = here(), kind = view === 'part' ? (part[0] === 'h' || Object.keys(state.out).length || (state.hidden && part === 'output') ? null : { a: 'attend', m: 'neurons', t: 'pieces', o: 'exit' }[part[0]] ?? null) : waiting() || (Object.keys(state.out).length && !s.late) ? null : s.sheet;
+    const s = here(), kind = view === 'part' ? (part[0] === 'h' || Object.keys(state.out).length || (state.hidden && part === 'output') ? null : { a: 'attend', m: 'neurons', t: 'pieces', o: 'exit' }[part[0]] ?? null) : (waiting() && !s.shown) || (waiting() && s.sheet !== 'fall') || (Object.keys(state.out).length && !s.late && !cutting()) ? null : s.sheet;
     const block = view === 'tour' && s.late ? { focus: s.focus } : {};
-    sheet.open(kind ?? null, prompt(), state.sentence ? null : state.prompt, { step: s.step ?? 0, at: view === 'part' ? part : stop, ...block });
+    sheet.open(kind ?? null, prompt(), state.sentence ? null : state.prompt, { step: s.step ?? 0, at: view === 'part' ? part : cutting() ? 'cut' : stop, cut: cutting(), ...block });
   }
   // On a phone the worksheet is part of the card; there is no room beside it.
   function dock() {
@@ -258,6 +274,6 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input, select') || document.body.classList.contains('inside')) return;
     if (/^[1-4]$/.test(e.key)) element.querySelectorAll('.options button:not(:disabled)')[e.key - 1]?.click();
   });
-  return { element, render, follow, next, inspect, suspect, pulled, waits: waiting, nudge, start: (i) => go(/^\d+$/.test(i) && STOPS[i] ? +i : 0), stop: () => stop, stops: STOPS.length - 1,
+  return { element, swapTo, render, follow, next, inspect, suspect, pulled, waits: waiting, nudge, start: (i) => go(/^\d+$/.test(i) && STOPS[i] ? +i : 0), stop: () => stop, stops: STOPS.length - 1,
     scrubs: () => !!here().scrub && !waiting(), faulty: () => !!fault && !fault.found, fault: () => fault?.ring };
 }
