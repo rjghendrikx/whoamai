@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="nl" data-look="ship">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>whoamai: kijk in een taalmodel</title>
+<meta name="description" content="Vlieg door 200 schermen vol kansen, trek GPT-2 uit elkaar en zie met echte getallen hoe een taalmodel aan zijn volgende woord komt.">
+<meta name="robots" content="noindex">
+<meta name="author" content="Ruud Hendrikx">
+<meta name="theme-color" content="#04070a">
+<link rel="canonical" href="https://www.ruudhendrikx.nl/whoamai/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="nl_NL">
+<meta property="og:url" content="https://www.ruudhendrikx.nl/whoamai/">
+<meta property="og:title" content="whoamai: kijk in een taalmodel">
+<meta property="og:description" content="Vlieg door 200 schermen vol kansen en trek GPT-2 uit elkaar. Alles wat je ziet, is een echte berekening.">
+<meta property="og:image" content="https://www.ruudhendrikx.nl/whoamai/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='5' fill='%2304070a'/><path d='M7 9l7 7-7 7' fill='none' stroke='%238ff0b2' stroke-width='3.4'/><path d='M17 23h9' stroke='%23ffc877' stroke-width='3.4'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="view" aria-label="GPT-2 als machine van ringen op een rail"></canvas>
+<p id="line"></p>
+<div id="tag" hidden></div>
+<section id="hall" aria-live="polite" hidden></section>
+<main id="card" aria-live="polite"></main>
+<aside id="sheet" aria-label="De berekening" hidden></aside>
+<div id="looks" role="group" aria-label="Stijl">
+  <button type="button" data-look="ship">Machine</button>
+  <button type="button" data-look="code">Code</button>
+  <button type="button" id="about">Over</button>
+</div>
+<dialog id="colophon" aria-labelledby="colophon-title">
+  <h2 id="colophon-title">Over deze machine</h2>
+  <p>Gemaakt door <a href="https://www.ruudhendrikx.nl/">Ruud Hendrikx</a>, samen met Claude. Alles wat je ziet, is uitgerekend met GPT-2 small, het taalmodel dat OpenAI in 2019 openbaar maakte. Nieuwere modellen zijn veel groter en krijgen extra training, maar de meeste zijn familie: stromen, aandacht, neuronen, kansen.</p>
+  <p>Wat je op de werkbank typt, blijft in je browser.</p>
+  <p>Verder kijken: <a href="https://poloclub.github.io/transformer-explainer/">Transformer Explainer</a>, <a href="https://bbycroft.net/llm">LLM Visualization</a> van Brendan Bycroft en <a href="https://www.neuronpedia.org/">Neuronpedia</a>. Over de kop die namen omlaag duwt: <a href="https://arxiv.org/abs/2310.04625">Copy Suppression</a>. Over koppen die herhalen: <a href="https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html">Induction Heads</a>.</p>
+  <form method="dialog"><button class="main">Terug</button></form>
+</dialog>
+<p id="sorry" hidden>Deze pagina heeft WebGL 2 nodig, en dat lukt hier niet. Probeer een andere browser, of zet hardwareversnelling aan.</p>
+<script type="module">
+  import('./src/main.js').catch((e) => { console.error(e); document.getElementById('sorry').hidden = false; });
+  const about = document.getElementById('colophon');
+  document.getElementById('about').addEventListener('click', () => about.showModal());
+  about.addEventListener('click', (e) => { if (e.target === about) about.close(); });
+</script>
+</body>
+</html>
