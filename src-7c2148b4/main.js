@@ -1,3 +1,4 @@
+import { t, lang } from './lang.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -26,6 +27,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-perfor
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.info.autoReset = false; // counted over the whole frame, every pass
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 90);
@@ -54,21 +56,23 @@ const layers = [
   { id: 'input', kind: 'input', depth: 0.24, after: 0.42 },
   { id: 'tokens', kind: 'tokens', depth: 0.28, after: 0.42 },
   { id: 'position', kind: 'position', depth: 0.26, after: 0.46 },
-  // A block is attention plus feed-forward; GPT-2 small stacks twelve.
+  // A block is attention plus feed-forward; GPT-2 small stacks twelve. The two rings sit together as one pair, with air to the next pair:
+  // the machine is as long as before, the rings are thinner.
   ...Array.from({ length: 12 }, (_, b) => [
-    { id: `a${b}`, kind: 'attention', block: b, depth: 0.13, after: 0.05 },
-    { id: `m${b}`, kind: 'feedforward', block: b, depth: 0.13, after: b < 11 ? 0.3 : 0.46 },
+    { id: `a${b}`, kind: 'attention', block: b, depth: 0.06, after: 0.015 },
+    { id: `m${b}`, kind: 'feedforward', block: b, depth: 0.1, after: b < 11 ? 0.435 : 0.595 },
   ]).flat(),
   { id: 'output', kind: 'output', depth: 0.28, after: 0.42 },
   { id: 'screen', kind: 'screen', depth: 0.24, after: 0 },
 ];
 const byId = Object.fromEntries(layers.map((l) => [l.id, l]));
-const closedLength = layers.reduce((s, l) => s + l.depth + GAP, -GAP);
+const shut = (l) => ('block' in l ? 0.13 : l.depth); // under the shell the rings keep their old spacing, so the closed machine is as long as it was
+const closedLength = layers.reduce((s, l) => s + shut(l) + GAP, -GAP);
 const openLength = layers.reduce((s, l) => s + l.depth + l.after, 0);
 {
   let c = -closedLength / 2, o = -openLength / 2;
   for (const l of layers) {
-    l.closed = c + l.depth / 2; c += l.depth + GAP;
+    l.closed = c + shut(l) / 2; c += shut(l) + GAP;
     l.open = o + l.depth / 2; o += l.depth + l.after;
     Object.assign(l, { group: buildLayer(l), part: 0, lift: 0, removable: 'block' in l });
     l.guide = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(
@@ -174,19 +178,18 @@ const pulseLight = new THREE.PointLight('#fff', 0, 4, 1.6);
 pulse.add(pulseLight); pulse.raycast = () => {}; scene.add(pulse);
 
 // State --------------------------------------------------------------------
-// veiled: the ring in focus keeps its data hidden until the visitor has guessed.
 // out: how far each part is out (engine.js); hidden: a ring that is out without showing it; upto: guesses shown up to this block.
-const state = { look: 'ship', prompt: 'starry', sentence: null, open: false, focus: null, head: 11, from: 5, out: {}, hidden: null, hint: null, guess: false, veiled: false, upto: null, hold: true, swap: null, cabled: false, quiet: false };
+const state = { look: 'ship', prompt: 'spoon', sentence: null, open: false, focus: null, head: 11, from: 5, out: {}, hidden: null, hint: null, guess: false, upto: null, hold: true, swap: null, cabled: false, quiet: false };
 let explode = 0, flow = 0, drag = null, press = null, fly = null, hovered = null, shown = null, scrubbing = false;
 const prompt = () => state.sentence ?? PROMPTS[state.prompt];
 const headsIn = (block) => Object.keys(state.out).filter((k) => k[0] === 'h' && +k.slice(1).split('.')[0] === block).map((k) => +k.split('.')[1]);
 
 function paintAttention(l) {
-  const p = prompt(), n = p.tokens.length, focused = state.focus === l.id, hidden = focused && state.veiled;
+  const p = prompt(), n = p.tokens.length, focused = state.focus === l.id;
   // Out of focus a ring shows the average of its heads; in focus the chosen head.
   const heads = focused ? [state.head] : Array.from({ length: 12 }, (_, h) => h);
   const from = focused ? state.from : n - 1;
-  const seen = Array.from({ length: n }, (_, t) => (hidden ? 0 : heads.reduce((s, h) => s + p.look(l.block, h, from)[t], 0) / heads.length));
+  const seen = Array.from({ length: n }, (_, t) => heads.reduce((s, h) => s + p.look(l.block, h, from)[t], 0) / heads.length);
   const glow = new THREE.Color(look.glow), accent = new THREE.Color(look.accent), start = nodeAt(from, n);
   const out = headsIn(l.block);
   for (let h = 0; h < 12; h++) { // a head that is out hangs above its ring
@@ -212,11 +215,11 @@ function paintAttention(l) {
 }
 const bigPoints = mat.points.clone(); bigPoints.size = 0.05;
 function paintNeurons(l) {
-  const a = prompt().neurons(l.block), attr = l.neurons.geometry.attributes.color, focused = state.focus === l.id, hidden = focused && state.veiled;
+  const a = prompt().neurons(l.block), attr = l.neurons.geometry.attributes.color, focused = state.focus === l.id;
   l.neurons.material = focused ? bigPoints : mat.points;
   const on = new THREE.Color(look.glow), hot = new THREE.Color(look.accent);
   for (let i = 0; i < a.length; i++) {
-    const v = hidden ? 0 : a[i] / 255;
+    const v = a[i] / 255;
     COLOR.copy(on).lerp(hot, Math.min(1, v * 1.6)).multiplyScalar(v ? (focused ? 0.8 : 0.35) + v * 1.8 : focused ? 0.07 : 0.035).toArray(attr.array, i * 3);
   }
   attr.needsUpdate = true;
@@ -310,29 +313,36 @@ function paintResult() {
 function paintLine() {
   if (!shown) return;
   const [w, p] = state.upto === null || state.upto === 11 ? shown.top[0] : [shown.lens[state.upto], null];
+  const lost = state.swap && Object.keys(state.out).length > 0 && prompt(), noun = prompt().answer.trim(), was = lost && percent(lost.runs[''].p);
   const answer = [Object.assign(document.createElement('b'), { textContent: w, className: w === prompt().answer ? 'answer' : '' }),
-    Object.assign(document.createElement('small'), { textContent: p === null ? `na blok ${state.upto + 1}` : percent(p) })], text = prompt().text, cut = text.toLowerCase().lastIndexOf('there is no');
+    Object.assign(document.createElement('small'), { textContent: p === null ? t(`after block ${state.upto + 1}`, `na blok ${state.upto + 1}`) : lost && w === lost.answer ? `${was} → ${percent(p)}` : percent(p) }),
+    ...(lost && w !== lost.answer ? [Object.assign(document.createElement('s'), { textContent: noun }), Object.assign(document.createElement('small'), { textContent: `${was} → ${percent(shown.p)}` })] : [])], text = prompt().text, cut = text.toLowerCase().lastIndexOf('there is no');
   line.classList.toggle('bent', !!state.swap);
+  if (state.tail) return line.replaceChildren(text, ' ', Object.assign(document.createElement('b'), { className: 'answer drawn', textContent: word(state.tail) }));
   if (!state.swap) return line.replaceChildren(text, ...answer);
   // The word that can be changed, the last words on a line of their own, and the cable between them.
-  const last = Object.assign(document.createElement('span'), { className: 'last', textContent: text.slice(cut) }), at = text.indexOf(prompt().answer), noun = prompt().answer.trim();
+  const last = Object.assign(document.createElement('span'), { className: 'last', textContent: text.slice(cut) }), at = text.indexOf(prompt().answer);
   if (!cut) return line.replaceChildren(last, ...answer);
-  const thing = Object.assign(document.createElement('button'), { type: 'button', textContent: noun, title: 'Zet er iets anders neer', onclick: () => card.swapTo() });
+  const thing = Object.assign(document.createElement(card.swaps() ? 'button' : 'span'), { className: 'thing', textContent: noun, ...(card.swaps() && { type: 'button', title: t('Put something else here', 'Zet er iets anders neer'), onclick: () => card.swapTo() }) });
   const wires = state.cabled ? Object.assign(document.createElement('canvas'), { className: 'wires' }) : '', before = Object.assign(document.createElement('span'), { className: 'before' });
   before.append(text.slice(0, at + 1), thing, text.slice(at + 1 + noun.length, cut));
-  line.replaceChildren(wires, before, last, ...answer);
+  const out = Object.keys(state.out).length > 0, scissors = wires && card.snips() ? Object.assign(document.createElement('button'), { type: 'button', id: 'cut', hidden: true, textContent: out ? t('Reconnect', 'Sluit weer aan') : t('✂ Cut', '✂ Knip'), onclick: () => card.snip() }) : '';
+  line.replaceChildren(wires, before, last, ...answer, scissors);
 }
-// The cable grows when the machine has spoken.
-let plugged = 0;
+// The cable grows when the machine has spoken; cut, both halves fall back.
+let plugged = 0, torn = 0;
 function plug(dt) {
   const wires = line.querySelector('.wires'), on = !!wires && line.dataset.said === 'true', cut = Object.keys(state.out).length > 0;
-  if (!wires) { plugged = 0; return; }
-  if (!on) { if (plugged) wires.width = 1; plugged = 0; return; }
-  if (plugged === 1 && wires.dataset.done === `${innerWidth}`) return;
-  plugged = plugged === 1 || reduced.matches ? 1 : Math.min(1, plugged + dt / 0.6);
-  const [b, k] = state.swap, look = prompt().look(b, k, prompt().tokens.length - 1);
-  cable(wires, line.querySelector('button'), line.querySelector('.last'), Math.round(look[prompt().tokens.indexOf(prompt().answer)] * 100), cut ? 0.012 : plugged ** 2 * 0.3 + 0.0001 + (plugged === 1 ? 1 : 0));
-  if (plugged === 1) wires.dataset.done = innerWidth;
+  if (!wires) { plugged = torn = 0; return; }
+  if (!on) { if (plugged && !cut) { wires.width = 1; plugged = 0; } return; }
+  const goal = cut ? 1 : 0, key = `${innerWidth} ${goal}`;
+  if (plugged === 1 && torn === goal && wires.dataset.done === key) return;
+  plugged = plugged === 1 || cut || reduced.matches ? 1 : Math.min(1, plugged + dt / 0.6);
+  torn = !cut ? 0 : reduced.matches ? 1 : Math.min(1, torn + dt / 0.7);
+  const [b, k] = state.swap, look = prompt().look(b, k, prompt().tokens.length - 1), scissors = line.querySelector('#cut');
+  const [x, y] = cable(wires, line.querySelector('.thing'), line.querySelector('.last'), Math.round(look[prompt().tokens.indexOf(prompt().answer)] * 100), { grow: plugged ** 2 * 0.3 + 0.0001 + (plugged === 1 ? 1 : 0), torn });
+  if (scissors && plugged === 1) { scissors.hidden = false; scissors.style.left = `${x}px`; scissors.style.top = `${y}px`; }
+  if (plugged === 1 && torn === goal) wires.dataset.done = key;
 }
 
 // Every change goes through here. `replay` sends the pulse through the machine again.
@@ -346,7 +356,7 @@ function set(patch, { replay = false } = {}) {
   if (changed('look', 'prompt', 'sentence')) { layers.forEach(paintLayer); paintPieces(); paintLabels(); }
   else {
     if (changed('out')) layers.forEach((l) => l.pods && (headsIn(l.block).length || Object.keys(before.out).some((k) => k.startsWith(`h${l.block}.`))) && paintAttention(l));
-    if (changed('focus', 'head', 'from', 'veiled')) {
+    if (changed('focus', 'head', 'from')) {
       for (const id of new Set([before.focus, state.focus])) paintLayer(byId[id]);
       paintLabels();
     }
@@ -355,7 +365,7 @@ function set(patch, { replay = false } = {}) {
   const only = Object.keys(patch).every((k) => ['out', 'upto', 'hint'].includes(k)) && Object.keys(patch).length === 1;
   if (changed('out', 'hidden', 'prompt', 'sentence') || !shown) {
     ask(prompt(), { ...state.out, ...(state.hidden && { [state.hidden]: 1 }) }, (run) => { shown = run; paintResult(); card.follow(); });
-  } else if (changed('look', 'upto', 'cabled', 'swap')) paintResult();
+  } else if (changed('look', 'upto', 'cabled', 'swap', 'tail')) paintResult();
   if (!only) card.render(); else card.follow();
   remember();
   if (changed('focus', 'open')) flyHome();
@@ -449,8 +459,8 @@ canvas.addEventListener('pointermove', (ev) => {
   const light = card.scrubs() && nearLight(ev);
   canvas.style.cursor = light ? 'ew-resize' : hovered?.removable ? (card.faulty() ? 'pointer' : 'grab') : found ? 'pointer' : '';
   // A name at the pointer, and what you can do with the thing.
-  const text = light ? 'Sleep het licht' : !hovered ? '' : card.waits() ? `${nameOf(hovered.id)}: eerst raden, dan trekken` : found.object === hovered.pods && state.focus === hovered.id ? `Kop ${found.instanceId + 1}: klik om te kiezen`
-    : found.object === hovered.nodes && state.focus === hovered.id ? 'Klik om vanaf hier te kijken'
+  const text = light ? t('Drag the light', 'Sleep het licht') : !hovered ? '' : card.waits() ? '' : found.object === hovered.pods && state.focus === hovered.id ? t(`Head ${found.instanceId + 1}: click to choose`, `Kop ${found.instanceId + 1}: klik om te kiezen`)
+    : found.object === hovered.nodes && state.focus === hovered.id ? t('Click to look from here', 'Klik om vanaf hier te kijken')
       : `${nameOf(hovered.id)}: ${card.faulty() && hovered.removable ? 'klik als je hem verdenkt' : hovered.removable ? 'trek omhoog, of klik' : 'klik'}`;
   tag.hidden = !text; tag.textContent = text;
   tag.style.transform = `translate(${Math.min(ev.clientX + 16, innerWidth - 250)}px, ${ev.clientY + 18}px)`;
@@ -464,7 +474,7 @@ function release(ev) {
   if (click) {
     if (!state.open) { if (found) card.next(); return; }
     if (!found?.layer) return;
-    if (card.waits()) return card.nudge();
+    if (card.waits()) return;
     if (found.object === found.layer.pods && state.focus === found.layer.id) return set({ head: found.instanceId });
     if (found.object === found.layer.nodes && state.focus === found.layer.id) return set({ from: found.instanceId });
     return card.inspect(found.layer.id);
@@ -482,7 +492,7 @@ function setLook(name) {
 }
 
 // The address remembers look and stop, so a link opens where you were.
-const remember = () => history.replaceState(null, '', `?look=${state.look}${card.stop() ? `&stop=${card.stop()}` : ''}`);
+const remember = () => history.replaceState(null, '', `?look=${state.look}${card.stop() ? `&stop=${card.id()}` : ''}${lang === 'nl' ? '&lang=nl' : ''}`);
 
 // Loop ---------------------------------------------------------------------
 const xAt = (l) => lerp(l.closed, l.open, smoothstep(explode, 0.25, 1)) + l.part;
@@ -519,7 +529,7 @@ function showGuesses(dt) {
   pulseLight.intensity = pulse.visible ? 9 : 0;
   const fade = (m, on) => { m.material.opacity = reduced.matches ? +on : damp(m.material.opacity, +on, 9, dt); m.visible = m.material.opacity > 0.01; m.rotation.y = turn; };
   for (const g of guesses) {
-    const at = blockX(g.b), on = showing && !dark && !state.focus && !state.veiled && x >= at, s = g.stretch;
+    const at = blockX(g.b), on = showing && !dark && !state.focus && x >= at, s = g.stretch;
     g.height = reduced.matches ? +on * g.p : damp(g.height, +on * g.p, source < 12 ? 16 / (1 + Math.max(0, g.b - source) * 0.6) : 7, dt);
     g.column.scale.y = Math.max(0.02, g.height * COLUMN_H); g.column.visible = g.foot.visible = on || g.height > 0.01;
     g.column.position.set(at, COLUMN_Y, 0); g.foot.position.set(at, COLUMN_Y, 0);
@@ -527,20 +537,19 @@ function showGuesses(dt) {
     if (s) g.m.position.set(blockX(s.middle), COLUMN_Y + COLUMN_H + 0.32 + s.row * (phone.matches ? 0.3 : 0.44), 0);
     fade(g.m, on && !!s && !(phone.matches && s.to === 11)); // on a phone the sentence above already says the last one
   }
-  const said = (showing && flow === 1 && !state.veiled);
+  const said = (showing && flow === 1);
   const lamp = showing && card.scrubs() && flow === 1 && !state.focus;
   if (lamp) { pulse.visible = true; pulse.position.set(blockX(state.upto ?? 11), LIGHT_Y, 0); pulseLight.intensity = 9; }
   if (line.dataset.said !== String(said)) line.dataset.said = said;
 }
 const AXES = ['x', 'y', 'z'], timer = new THREE.Timer();
 function frame(time) {
-  timer.update(time);
+  timer.update(time); renderer.info.reset();
   const dt = Math.min(timer.getDelta(), 0.05), t = reduced.matches ? 0 : timer.getElapsed();
   const inside = journey.active ? journey.frame(dt, t) : null;
   layout(dt);
   showGuesses(dt); plug(dt);
   spiral.rotation.x = t * 0.25;
-  spiral.visible = !(state.veiled && state.focus === 'position');
   if (fly) {
     camera.position.set(...AXES.map((k) => damp(camera.position[k], fly.position[k], 2.8, dt)));
     controls.target.set(...AXES.map((k) => damp(controls.target[k], fly.target[k], 2.8, dt)));
@@ -583,11 +592,13 @@ renderer.setAnimationLoop(frame);
 window.__app = {
   inspect: card.inspect, journey,
   light: () => onScreen(blockX(state.upto ?? 11), LIGHT_Y), blockAt: (b) => onScreen(blockX(b), LIGHT_Y), fault: card.fault,
-  state: () => ({ ...state, sentence: state.sentence?.text ?? null, explode, flow, stop: card.stop(), stops: card.stops, flying: !!fly, guesses: guesses.map((g) => g.text),
+  state: () => ({ ...state, sentence: state.sentence?.text ?? null, explode, flow, stop: card.stop(), id: card.id(), stops: card.stops, flying: !!fly, guesses: guesses.map((g) => g.text),
     result: shown && { p: shown.p, top: shown.top, lens: shown.lens }, lifts: Object.fromEntries(layers.map((l) => [l.id, l.lift / LIFT])),
-    calls: renderer.info.render.calls }),
+    calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
   screenOf(id, up = byId[id].lift) {
-    const v = new THREE.Vector3(xAt(byId[id]), up + 0.94, 0).project(camera);
+    // The spot on the ring's outer wall that faces the camera: nothing stands in front of it, however close its neighbour sits.
+    const x = xAt(byId[id]), side = new THREE.Vector3(0, camera.position.y - byId[id].lift, camera.position.z).normalize().multiplyScalar(0.99);
+    const v = new THREE.Vector3(x, up + side.y, side.z).project(camera);
     return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
   },
 };

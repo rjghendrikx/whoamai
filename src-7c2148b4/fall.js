@@ -21,7 +21,7 @@ export function fall(canvas, columns, answer, { born = performance.now(), lit = 
     requestAnimationFrame(frame);
     if (!canvas.clientWidth || t - last < 33) return;
     last = t;
-    const total = canvas.clientWidth, narrow = total < 560, tall = narrow ? rows - 2 : rows, per = narrow ? 50 : 100, W = (total - (narrow ? 0 : GAP * (g.length - 1))) / per;
+    const total = canvas.clientWidth, narrow = total < 560, tall = narrow ? rows - 3 : rows, per = narrow ? 50 : 100, W = (total - (narrow ? 0 : GAP * (g.length - 1))) / per;
     const S = Math.min(W * 1.75, 19), H = S * 1.12, deck = tall * H + 12, high = deck * (100 / per), r = Math.min(2, devicePixelRatio), x = canvas.getContext('2d');
     if (canvas.width !== Math.round(total * r) || canvas.height !== Math.round(high * r)) { canvas.width = Math.round(total * r); canvas.height = Math.round(high * r); canvas.style.height = `${high}px`; }
     x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, total, high); x.textAlign = 'center'; x.fontStretch = 'extra-condensed';
@@ -43,14 +43,21 @@ export function fall(canvas, columns, answer, { born = performance.now(), lit = 
   return g;
 }
 
-// The cable: one wire for every 1% of attention, from the thing looked at to where it is looked from.
-export function cable(canvas, from, to, count, grow = 1) {
+// The cable: one wire for every 1% of attention, from the thing looked at to where it is looked from. `torn` 0..1: cut in the middle, the halves fall. Returns the middle.
+export function cable(canvas, from, to, count, { grow = 1, torn = 0 } = {}) {
   const box = canvas.getBoundingClientRect(), r = Math.min(2, devicePixelRatio), x = canvas.getContext('2d');
   canvas.width = Math.round(box.width * r); canvas.height = Math.round(box.height * r); x.setTransform(r, 0, 0, r, 0, 0);
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), sx = a.left + a.width / 2 - box.left, sy = a.bottom - box.top + 1, ex = b.right - 14 - box.left, ey = b.top - box.top + 3;
-  const step = Math.min(1.7, (a.width + 16) / count), wide = (count - 1) * step, side = ex > sx ? 1 : -1; x.lineWidth = step * 0.6; x.strokeStyle = INK.answer;
+  const step = Math.min(1.7, (a.width + 16) / count), wide = (count - 1) * step, side = ex > sx ? 1 : -1, mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], f = torn * torn; x.lineWidth = step * 0.6; x.strokeStyle = INK.answer;
   for (let i = 0; i < count; i++) {
-    const o = i * step - wide / 2, p = sx + o, q = ex + o * 0.55, y = (sy + ey) / 2 - side * o * 0.22;
-    x.globalAlpha = i % 10 === 9 ? 0.25 : 0.75; x.setLineDash([1600 * grow, 9000]); x.beginPath(); x.moveTo(p, sy); x.bezierCurveTo(p, y + 6, q, y - 6, q, ey); x.stroke();
+    const o = i * step - wide / 2, y = (sy + ey) / 2 - side * o * 0.22, A = [sx + o, sy], B = [sx + o, y + 6], C = [ex + o * 0.55, y - 6], D = [ex + o * 0.55, ey];
+    x.globalAlpha = (i % 10 === 9 ? 0.25 : 0.75) * (1 - 0.45 * f); x.setLineDash([1600 * grow, 9000]); x.beginPath();
+    if (!torn) { x.moveTo(...A); x.bezierCurveTo(...B, ...C, ...D); } else {
+      const ab = mid(A, B), bc = mid(B, C), cd = mid(C, D), abc = mid(ab, bc), bcd = mid(bc, cd), m = mid(abc, bcd), fray = ((i * 0.618) % 1 - 0.5) * 10 * f, fall = (p, dx, dy) => [p[0] + dx * f, p[1] + dy * f];
+      x.moveTo(...A); x.bezierCurveTo(...ab, ...fall(abc, -side * (m[0] - sx) * side * 0.6, 4), ...fall(m, -(m[0] - sx) * 0.85 + fray, 5 + fray * 0.3)); // hangs from the word
+      x.moveTo(...D); x.bezierCurveTo(...cd, ...fall(bcd, (ex - m[0]) * 0.6, 8), ...fall(m, (ex - m[0]) * 0.8 + fray, (ey - m[1]) * 0.55 + fray * 0.3)); // lies on the ending
+    }
+    x.stroke();
   }
+  return [(sx + ex) / 2, (sy + ey) / 2];
 }

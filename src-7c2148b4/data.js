@@ -1,8 +1,9 @@
 // What tools/export.py measured inside GPT-2 small. Sentences typed by the visitor get the same shape from engine.js.
+import { t, number } from './lang.js';
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const load = async (name) => (await fetch(new URL(`../data/${name}.json`, import.meta.url))).json();
 
-export const NAMES = ['letter', 'reply', 'starry', 'count', 'west', 'mirelda', 'romeo', 'spoon', 'bridge', 'mirror'];
+export const NAMES = ['spoon', 'bridge', 'mirror', 'count', 'mirelda'];
 const [position, ...prompts] = await Promise.all(['position', ...NAMES].map(load));
 export const POSITION = position;
 
@@ -24,6 +25,6 @@ export const stretches = (run) => run.lens.reduce((all, w, b) => {
   return all;
 }, []);
 export const word = (t) => t.trim() || (t.includes('\n') ? '↵' : t);
-export const percent = (p) => `${(p * 100).toLocaleString('nl-NL', { maximumFractionDigits: p > 0.98 || p < 0.1 ? 1 : 0 })}%`;
-export const partName = (id) => (id[0] === 'h' ? `kop ${+id.split('.')[1] + 1} in blok ${+id.slice(1).split('.')[0] + 1}`
-  : `${id[0] === 'a' ? 'de zwarte' : 'de rode'} ring in blok ${+id.slice(1) + 1}`);
+export const percent = (p) => `${number(p * 100, { maximumFractionDigits: p > 0.98 || p < 0.1 ? 1 : 0 })}%`;
+export const partName = (id) => (id[0] === 'h' ? t(`head ${+id.split('.')[1] + 1} in block ${+id.slice(1).split('.')[0] + 1}`, `kop ${+id.split('.')[1] + 1} in blok ${+id.slice(1).split('.')[0] + 1}`)
+  : t(`${id[0] === 'a' ? 'the black' : 'the red'} ring in block ${+id.slice(1) + 1}`, `${id[0] === 'a' ? 'de zwarte' : 'de rode'} ring in blok ${+id.slice(1) + 1}`));
