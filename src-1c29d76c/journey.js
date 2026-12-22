@@ -1,6 +1,7 @@
 // The way in: from the desk through the glass, wall after wall, back to the desk, and then into the machine.
 import * as THREE from 'three';
 import { Room, Wall, show } from './hall.js';
+import { PROMPTS } from './data.js';
 
 const h = (tag, props = {}, ...children) => {
   const el = Object.assign(document.createElement(tag), props); el.append(...children.flat().filter(Boolean)); return el;
@@ -18,6 +19,8 @@ const TELL = [
 export async function createJourney({ renderer, canvas, reduced, machine, onOpen, onDone }) {
   const data = await (await fetch(new URL('../data/futures.json', import.meta.url))).json(), tall = innerWidth < innerHeight;
   const room = new Room(), walls = [new Wall(tall), new Wall(tall)], beyond = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  room.rows = Object.values(PROMPTS.spoon.runs).map((run) => run.top.map(([, p]) => p.toFixed(4)).join('   ')); // measured odds, one line per part switched off
+  room.tick(0, 0);
   beyond.texture.wrapS = beyond.texture.wrapT = THREE.MirroredRepeatWrapping; // the glass is a little larger than the view
   data.walls = {}; const fetched = {};
   const fetchWalls = (first) => (fetched[first] ??= fetch(new URL(`../data/futures/${first}.json`, import.meta.url)).then((r) => (r.ok ? r.json() : r.status === 404 ? {} : Promise.reject())).then((w) => { Object.assign(data.walls, w); return true; }).catch(() => { delete fetched[first]; return false; }));
@@ -26,7 +29,7 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
   const box = document.getElementById('hall'), tale = h('p', { id: 'tale' }), note = h('p', { id: 'note' }), tools = h('div', { id: 'tools' });
   box.replaceChildren(tale, note, tools);
 
-  let active = false, mode = 'desk', here = room, next = null, move = null, path = [], doors = [], over = -1, heat = 3, typed = 0, luck = null, time = 0, told = false;
+  let active = false, mode = 'desk', here = room, next = null, move = null, path = [], doors = [], over = -1, heat = 3, typed = 0, luck = null, time = 0, told = false, through = false;
   const words = () => path.map((i) => data.words[i]), text = (n = path.length) => data.text + words().slice(0, n).join(''), wall = () => walls[path.length % 2];
   const list = (n) => { // the 200 words of the wall after n choices
     const flat = n ? data.walls[path.slice(0, n).join(' ')] : data.heats[heat][1];
@@ -49,7 +52,7 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
     mode = 'choose'; over = -1;
     tell(TELL[path.length]);
     const knob = !path.length && h('label', { className: 'heat' }, 'Voorzichtig', h('input', { type: 'range', min: 0, max: HEATS.length - 1, step: 1, value: heat, ariaLabel: 'Temperatuur', oninput: (e) => warm(+e.target.value) }), 'Wild');
-    buttons(button('Laat het lot kiezen', chance, true), knob, path.length > 0 && button('Terug naar het bureau', back));
+    buttons(button('Laat het lot kiezen', chance, true), knob, path.length > 0 && button('Open de machine', () => { through = true; back(); }));
   }
   function warm(k) {
     heat = k; const old = [...here.words]; hangWords(here, 0); const kinds = new Set(here.words).size;
@@ -115,18 +118,21 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
     mode = 'desk'; here = room; room.write(text(), told);
     if (told) {
       tell(path.length ? 'Niemand had dit bedacht voordat jij koos. Het model gaf bij elke stap alleen kansen. Maar waar komen die kansen vandaan?' : 'Het model geeft bij elke stap alleen kansen. Maar waar komen die kansen vandaan?');
+      if (through) { through = false; buttons(); move = { t: 0, seconds: 2.4, run(t) { room.wake(t * 2); }, end: leave }; return; } // while you read the question, the other screen wakes
       buttons(button('Open de machine', leave, true), button('Nog een verhaal', () => { told = false; path = []; typed = 0; start(); }));
     }
   }
-  function leave() { // the last door leads into the machine itself
+  function leave() {
+    through = false; // the last door is the other screen: the numbers under the text
     onOpen(); told = true;
     if (here !== room) { here = room; room.stand(); room.write(text(), false); }
     mode = 'dive'; buttons(); note.textContent = ''; tale.replaceChildren(); next = machine; doors = [];
     room.material.uniforms.portal.value = beyond.texture;
-    move = { t: 0, seconds: reduced.matches ? 0.01 : 3, run(t) { room.travel(0, ease(t)); }, end() { room.arrive(); next = null; active = false; box.hidden = true; onDone(); } };
+    const woke = room.woke; // first the light changes hands, then you go
+    move = { t: 0, seconds: reduced.matches ? 0.01 : 3.4, run(t) { room.wake(woke + t * 8); room.travel(1, ease(Math.max(0, t * 1.14 - 0.14))); }, end() { room.arrive(); next = null; active = false; box.hidden = true; onDone(); } };
   }
   function start(again) {
-    active = true; box.hidden = false;
+    active = true; box.hidden = false; room.wake(0);
     if (again && told) { here = room; next = move = null; room.stand(); room.material.uniforms.through.value = 0; return desk(); } // back from the machine: your story is still there
     told = false; path = []; doors = []; here = room; next = null; move = null; mode = 'type'; typed = 0;
     room.stand(); room.material.uniforms.through.value = 0; note.textContent = ''; tale.replaceChildren(); buttons(skip());

@@ -1,6 +1,7 @@
 // Worksheets: the sums behind one step, with the numbers GPT-2 really has at that point. Flat on purpose; the machine shows where, this shows what.
 import { word, percent } from './data.js';
 import { fall, groups } from './fall.js';
+import { pairs, grid, loadTables, tables } from './matmul.js';
 
 const h = (tag, props = {}, ...children) => {
   const el = document.createElement(tag);
@@ -27,7 +28,61 @@ function lights(values, title) {
   g.putImageData(image, 0, 0); return h('figure', {}, c, h('figcaption', {}, title));
 }
 
+// The names under falling columns.
+const names = (g, answer, say, unit) => h('ul', { className: 'names' }, g.map((k) => h('li', { style: `--n:${k.n}`, className: k.rest ? 'rest' : k.w === answer ? 'answer' : '' },
+  k.rest ? ['al het andere', h('b', {}, `${k.n}${unit}`)] : k.n * 8 > Math.max(word(k.w).length, 5) * 6.4 && [word(k.w), h('b', {}, say(k.w))])));
+// The head of the cable: its scores before the division by 8, and what softmax makes of them.
+const [CB, CH] = [10, 0];
+const score = (deep, n) => (i, j) => deep.scores[((CB * 12 + CH) * n + i) * n + j] * 0.08;
+const shares = (deep, n, i) => { const e = Array.from({ length: i + 1 }, (_, j) => Math.exp(score(deep, n)(i, j) / 8)), sum = e.reduce((a, b) => a + b); return e.map((v) => v / sum); };
+const lights64 = (list) => h('div', { className: 'lights64' }, list.map((v) => h('i', { style: `--a:${Math.min(1, Math.abs(v) / 2500)}`, className: v < 0 ? 'down' : '' })));
+
 const SHEETS = {
+  // One question and one key: 64 products, one number.
+  match(d, deep, { told, since, pick }, act) {
+    const n = d.tokens.length, noun = d.tokens.indexOf(d.answer), j = pick ?? (told ? noun : d.tokens.indexOf(' the')), say = h('p', {}, '');
+    const rest = told ? 'Groen is boven nul, rood eronder. De gele lijn telt de 64 producten op. Wijs een paar aan om het te zien.' : 'Zo past “the”: slecht.'; say.textContent = rest;
+    const canvas = h('canvas', { className: 'pairs', role: 'img', 'aria-label': `${word(d.tokens[n - 1])} keer ${word(d.tokens[j])}: ${num(score(deep, n)(n - 1, j))}` });
+    pairs(canvas, deep.cable.q, deep.cable.k[j], word(d.tokens[n - 1]), word(d.tokens[j]), { born: since, point: (at) => { say.textContent = at ? `${num(at[0], 2)} × ${num(at[1], 2)} = ${signed(at[2], 2)}` : rest; } });
+    return [
+      told && h('div', { className: 'swap', role: 'group', 'aria-label': 'Kies een woord' }, [0, d.tokens.indexOf(' bend'), d.tokens.indexOf(' the'), noun, d.tokens.indexOf(' truth')].map((i) => button(word(d.tokens[i]), () => act.pick(i), i === j))),
+      canvas, say,
+    ];
+  },
+  // Scores become a hundred wires.
+  threads(d, deep, { told, since }) {
+    const n = d.tokens.length, part = shares(deep, n, n - 1), raw = score(deep, n), order = part.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
+    if (!told) return [h('div', { className: 'scores' }, d.tokens.slice(0, -1).map((t, i) => h('span', { className: i === order[0][1] ? 'answer' : i === order[1][1] || i === order[2][1] ? 'high' : '' }, word(t), h('b', {}, signed(raw(n - 1, i))))))];
+    const count = order.map(([v, i]) => [Math.floor(v * 100), v * 100 % 1, i]); let left = 100 - count.reduce((s, [c]) => s + c, 0);
+    for (const c of [...count].sort((a, b) => b[1] - a[1])) if (left-- > 0) c[0]++;
+    const columns = count.flatMap(([c, , i]) => Array(c).fill(d.tokens[i])), g = groups(columns), canvas = h('canvas', { className: 'fall', role: 'img', 'aria-label': order.slice(0, 3).map(([v, i]) => `${word(d.tokens[i])} ${Math.round(v * 100)}`).join(', ') });
+    fall(canvas, columns, d.answer, { born: since });
+    return [canvas, names(g, d.answer, (w) => `${columns.filter((c) => c === w).length}`, ''), h('p', {}, 'Eén kolom is één draad.')];
+  },
+  // What the thing sends.
+  value(d, deep, { told }) {
+    const top = deep.cable.sent[0][1];
+    return [
+      h('div', { className: 'sent' }, h('span', {}, `${word(d.answer)} stuurt`), lights64(deep.cable.value), h('span', {}, 'terugvertaald'), h('p', {}, told ? deep.cable.sent.map(([w, v]) => h('b', { style: `--a:${v / top}`, className: w === d.answer ? 'answer' : '' }, word(w))) : '?')),
+    ];
+  },
+  // Where question, key and value come from: a row times three fixed tables.
+  tables(d, deep, { told, since, pick }, act) {
+    const n = d.tokens.length, noun = d.tokens.indexOf(d.answer), j = pick ?? noun, c = deep.cable, canvas = h('canvas', { className: 'pairs', role: 'img', 'aria-label': `De rij van ${word(d.tokens[j])} gaat door drie tabellen` });
+    c.all ??= new Int8Array(bytes(c.rows).buffer);
+    loadTables().then((t) => tables(canvas, c.all.subarray(j * 768, (j + 1) * 768), c.scale, word(d.tokens[j]), t, { born: Math.max(since, performance.now() - 50) }), () => canvas.replaceWith(h('p', {}, 'De tabellen konden niet worden opgehaald.')));
+    return [told && h('div', { className: 'swap', role: 'group', 'aria-label': 'Kies een woord' }, [d.tokens.indexOf(' bend'), noun, d.tokens.indexOf(' truth'), n - 1].map((i) => button(word(d.tokens[i]), () => act.pick(i), i === j))), canvas,
+      h('p', {}, `Boven de rij van “${word(d.tokens[j])}”: 768 getallen. Rechts wat eruit komt, drie keer 64. Je browser rekent het nu uit.`)];
+  },
+  // Every question times every key.
+  grid(d, deep, { told, since, wires, spot, deeper }, act) {
+    const n = d.tokens.length, raw = score(deep, n), all = Array.from({ length: n }, (_, i) => shares(deep, n, i)), noun = d.tokens.indexOf(d.answer), at = spot ?? [n - 1, noun];
+    const title = h('p', { className: 'cell' }), tell = (i, j) => { title.replaceChildren(`${word(d.tokens[i])} vraagt, ${word(d.tokens[j])} antwoordt`, h('b', {}, j > i ? 'dicht' : wires ? `${num(all[i][j] * 100, 0)} draden` : signed(raw(i, j)))); };
+    wires ??= told; const canvas = h('canvas', { className: 'matrix', role: 'img', 'aria-label': 'Rooster: elke rij is een woord dat vraagt, elke kolom een woord dat antwoordt' });
+    grid(canvas, d.tokens, raw, (i, j) => all[i][j] ?? 0, { full: told, shares: wires, at: [n - 1, noun], born: since, point: tell }); tell(...at);
+    return [h('div', { className: 'beside' }, canvas, h('div', {}, title,
+      told ? [deeper && h('div', { className: 'swap' }, button('Scores', () => act.wires(false), !wires), button('Draden', () => act.wires(true), wires)), h('p', {}, `${n} × ${n} vakjes, elk 64 keer vermenigvuldigen: ${(n * n * 64).toLocaleString('nl-NL')} keer, in één klap.`)] : h('p', {}, `Elk vakje is zo’n som van 64 producten. Dit is de rij van “${word(d.tokens[n - 1])}”.`)))];
+  },
   // The odds themselves, as 100 columns of code. Chance picks one.
   fall(d, deep, { drawn = null, since, cut }, act) {
     if (cut) deep = deep.cut;
@@ -35,8 +90,8 @@ const SHEETS = {
     fall(canvas, deep.columns, d.answer, { born: since, lit: drawn });
     return [
       canvas,
-      h('ul', { className: 'names' }, g.map((k) => h('li', { style: `--n:${k.n}`, className: k.rest ? 'rest' : k.w === d.answer ? 'answer' : '' }, k.rest ? ['al het andere', h('b', {}, `${k.n}%`)] : k.n * 8 > Math.max(word(k.w).length, 5) * 6.4 && [word(k.w), h('b', {}, percent(odds[k.w]))]))),
-      h('div', { className: 'chance' }, h('p', {}, drawn === null ? 'Eén kolom is 1%. Het model geeft kansen, het lot kiest.' : ['Het lot koos: ', h('b', { className: all[drawn] === d.answer ? 'answer' : '' }, `${d.text.split(/[.:] /).at(-1)} ${word(all[drawn])}`), '.']), button('Trek er een', act.draw)),
+      names(g, d.answer, (w) => percent(odds[w]), '%'),
+      h('div', { className: 'chance' }, h('p', {}, drawn === null ? 'Zoals de schermenwand, maar gesorteerd: één kolom is 1%. Het lot kiest.' : ['Het lot koos: ', h('b', { className: all[drawn] === d.answer ? 'answer' : '' }, `${d.text.split(/[.:] /).at(-1)} ${word(all[drawn])}`), '.']), button('Trek er een', act.draw)),
     ];
   },
   // A piece of text becomes 768 numbers, plus 768 for its place.
@@ -142,12 +197,13 @@ export function createSheet({ state, set, inspect }) {
   let kind = null, local = {}, turn = 0;
   const act = {
     from: (i) => set({ from: i }), inspect, point: (id) => set({ hint: id && /^[am]\d/.test(id) ? id : null }),
+    pick: (i) => change({ pick: i, since: performance.now() }), wires: (v) => change({ wires: v, since: performance.now() }),
     draw: () => change({ drawn: Math.floor(Math.random() * 100) }), step: (i) => change({ step: i }), heat: (v) => change({ heat: v }), grown: (v) => { playing++; change({ grown: v }); }, cache: (v) => change({ cache: v }),
   };
   // Write the sentence piece by piece, so you see the work pile up.
   let playing = 0;
   act.play = () => {
-    const mine = ++playing, step = (m) => { if (mine !== playing || kind !== 'memory') return; change({ grown: m }); if (m < held.d.tokens.length) setTimeout(step, calm.matches ? 900 : 380, m + 1); };
+    const mine = ++playing, step = (m) => { if (mine !== playing || kind !== 'memory') return; change({ grown: m }); if (m < held.d.tokens.length) setTimeout(step, calm.matches ? 450 : 250, m + 1); };
     step(1);
   };
   const change = (patch) => { Object.assign(local, patch); draw(); };
@@ -176,7 +232,7 @@ export function createSheet({ state, set, inspect }) {
       const deep = await loadDeep(name).catch(() => null);
       if (!deep && mine === turn) { kind = held = null; element.hidden = false; element.dataset.kind = ''; element.replaceChildren(h('p', {}, 'De som kon niet worden opgehaald. '), button('Probeer het nog eens', () => this.open(next, d, name, start))); }
       if (!deep || mine !== turn) return;
-      kind = next; held = { d, deep, name, at: start.at }; if (!same) local = { ...start, since: performance.now() };
+      kind = next; held = { d, deep, name, at: start.at }; if (!same || local.told !== start.told) local = { ...start, since: performance.now() }; else local.deeper = start.deeper;
       element.hidden = false; element.dataset.kind = kind;
       if (!same) element.replaceChildren();
       if (same && kind === 'sum') return; // it is already there, perhaps still adding up

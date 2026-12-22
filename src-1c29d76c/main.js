@@ -176,7 +176,7 @@ pulse.add(pulseLight); pulse.raycast = () => {}; scene.add(pulse);
 // State --------------------------------------------------------------------
 // veiled: the ring in focus keeps its data hidden until the visitor has guessed.
 // out: how far each part is out (engine.js); hidden: a ring that is out without showing it; upto: guesses shown up to this block.
-const state = { look: 'ship', prompt: 'starry', sentence: null, open: false, focus: null, head: 11, from: 5, out: {}, hidden: null, hint: null, guess: false, veiled: false, upto: null, hold: true };
+const state = { look: 'ship', prompt: 'spoon', sentence: null, open: false, focus: null, head: 11, from: 5, out: {}, hidden: null, hint: null, guess: false, veiled: false, upto: null, hold: true, swap: null, cabled: false, quiet: false };
 let explode = 0, flow = 0, drag = null, press = null, fly = null, hovered = null, shown = null, scrubbing = false;
 const prompt = () => state.sentence ?? PROMPTS[state.prompt];
 const headsIn = (block) => Object.keys(state.out).filter((k) => k[0] === 'h' && +k.slice(1).split('.')[0] === block).map((k) => +k.split('.')[1]);
@@ -317,8 +317,8 @@ function paintLine() {
   // The word that can be changed, the last words on a line of their own, and the cable between them.
   const last = Object.assign(document.createElement('span'), { className: 'last', textContent: text.slice(cut) }), at = text.indexOf(prompt().answer), noun = prompt().answer.trim();
   if (!cut) return line.replaceChildren(last, ...answer);
-  const thing = Object.assign(document.createElement('button'), { type: 'button', textContent: noun, title: 'Zet er iets anders neer', onclick: () => card.swapTo() });
-  const wires = Object.assign(document.createElement('canvas'), { className: 'wires' }), before = Object.assign(document.createElement('span'), { className: 'before' });
+  const thing = Object.assign(document.createElement(card.swaps() ? 'button' : 'span'), { className: 'thing', textContent: noun, ...(card.swaps() && { type: 'button', title: 'Zet er iets anders neer', onclick: () => card.swapTo() }) });
+  const wires = state.cabled ? Object.assign(document.createElement('canvas'), { className: 'wires' }) : '', before = Object.assign(document.createElement('span'), { className: 'before' });
   before.append(text.slice(0, at + 1), thing, text.slice(at + 1 + noun.length, cut));
   line.replaceChildren(wires, before, last, ...answer);
 }
@@ -331,7 +331,7 @@ function plug(dt) {
   if (plugged === 1 && wires.dataset.done === `${innerWidth}`) return;
   plugged = plugged === 1 || reduced.matches ? 1 : Math.min(1, plugged + dt / 0.6);
   const [b, k] = state.swap, look = prompt().look(b, k, prompt().tokens.length - 1);
-  cable(wires, line.querySelector('button'), line.querySelector('.last'), Math.round(look[prompt().tokens.indexOf(prompt().answer)] * 100), cut ? 0.012 : plugged ** 2 * 0.3 + 0.0001 + (plugged === 1 ? 1 : 0));
+  cable(wires, line.querySelector('.thing'), line.querySelector('.last'), Math.round(look[prompt().tokens.indexOf(prompt().answer)] * 100), cut ? 0.012 : plugged ** 2 * 0.3 + 0.0001 + (plugged === 1 ? 1 : 0));
   if (plugged === 1) wires.dataset.done = innerWidth;
 }
 
@@ -355,7 +355,7 @@ function set(patch, { replay = false } = {}) {
   const only = Object.keys(patch).every((k) => ['out', 'upto', 'hint'].includes(k)) && Object.keys(patch).length === 1;
   if (changed('out', 'hidden', 'prompt', 'sentence') || !shown) {
     ask(prompt(), { ...state.out, ...(state.hidden && { [state.hidden]: 1 }) }, (run) => { shown = run; paintResult(); card.follow(); });
-  } else if (changed('look', 'upto')) paintResult();
+  } else if (changed('look', 'upto', 'cabled', 'swap')) paintResult();
   if (!only) card.render(); else card.follow();
   remember();
   if (changed('focus', 'open')) flyHome();
@@ -366,7 +366,7 @@ let free = { w: 0, h: 0 }; // the part of the screen the card leaves for the mac
 function resize() {
   const w = innerWidth, h = innerHeight, box = card.element.getBoundingClientRect(), small = phone.matches;
   const dx = small ? 0 : box.right, dy = small ? h - box.top : sheet.element.hidden ? 0 : h - sheet.element.getBoundingClientRect().top, top = small || !sheet.element.hidden ? line.getBoundingClientRect().bottom : 0, before = free;
-  free = { w: w - dx, h: h - dy - top };
+  free = { w: w - dx, h: Math.max(h - dy - top, h * 0.32) }; // in a low window the machine may slip behind the sheet, rather than shrink to a toy
   if (canvas.clientWidth !== composer._width || canvas.clientHeight !== composer._height) {
     renderer.setSize(w, h, false); journey.resize(w, h, renderer.getPixelRatio()); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
     code.pass.uniforms.size.value.set(w, h); code.pass.uniforms.cell.value = small ? 6.5 : 8;
@@ -482,7 +482,7 @@ function setLook(name) {
 }
 
 // The address remembers look and stop, so a link opens where you were.
-const remember = () => history.replaceState(null, '', `?look=${state.look}${card.stop() ? `&stop=${card.stop()}` : ''}`);
+const remember = () => history.replaceState(null, '', `?look=${state.look}${card.stop() ? `&stop=${card.id()}` : ''}`);
 
 // Loop ---------------------------------------------------------------------
 const xAt = (l) => lerp(l.closed, l.open, smoothstep(explode, 0.25, 1)) + l.part;
@@ -500,16 +500,16 @@ function layout(dt) {
   for (const { m, centre, front, high, x, openX } of panels) {
     m.position.copy(centre).multiplyScalar(1 + lift * 0.45);
     m.position.set(lerp(x, openX, away),
-      lerp(m.position.y, front ? (high ? -2.2 : -2.25) : (high ? 7.5 : -1.7), away),
+      lerp(m.position.y, front ? -4.4 : (high ? 7.5 : -1.7), away),
       lerp(m.position.z, front ? (high ? 3.5 : 2.2) : (high ? -3.2 : -3.6), away));
-    m.rotation.x = away * (front ? (high ? 0.75 : -0.35) : (high ? -0.25 : 0.35));
+    m.visible = away < 0.99; m.rotation.x = away * (front ? (high ? 0.75 : -0.35) : (high ? -0.25 : 0.35));
   }
 }
 const blockX = (b) => (xAt(byId[`a${Math.floor(b)}`]) + xAt(byId[`m${Math.ceil(b)}`])) / 2;
 function showGuesses(dt) {
   const touched = Object.keys(state.out).length > 0 || !!state.hidden;
   const source = Math.min(...Object.keys(state.out).map((k) => +k.slice(1).split('.')[0]), 12);
-  const showing = state.guess && explode > 0.95;
+  const showing = state.guess && explode > 0.95, dark = state.quiet;
   if (showing) flow = Math.min(1, flow + dt / 4);
   const last = xAt(byId.screen), x = lerp(xAt(layers[0]), last, flow), turn = controls.getAzimuthalAngle();
   streams.visible = explode > 0.3; if (streams.visible) paintStreams();
@@ -519,7 +519,7 @@ function showGuesses(dt) {
   pulseLight.intensity = pulse.visible ? 9 : 0;
   const fade = (m, on) => { m.material.opacity = reduced.matches ? +on : damp(m.material.opacity, +on, 9, dt); m.visible = m.material.opacity > 0.01; m.rotation.y = turn; };
   for (const g of guesses) {
-    const at = blockX(g.b), on = showing && !state.focus && !state.veiled && x >= at, s = g.stretch;
+    const at = blockX(g.b), on = showing && !dark && !state.focus && !state.veiled && x >= at, s = g.stretch;
     g.height = reduced.matches ? +on * g.p : damp(g.height, +on * g.p, source < 12 ? 16 / (1 + Math.max(0, g.b - source) * 0.6) : 7, dt);
     g.column.scale.y = Math.max(0.02, g.height * COLUMN_H); g.column.visible = g.foot.visible = on || g.height > 0.01;
     g.column.position.set(at, COLUMN_Y, 0); g.foot.position.set(at, COLUMN_Y, 0);
@@ -556,13 +556,13 @@ function frame(time) {
   // At the desk and between the walls the light is the screens' own.
   stage.scene = inside?.scene ?? scene; stage.camera = inside?.camera ?? camera;
   if (inside) { Object.assign(bloom, { strength: 0.3, radius: 0.7, threshold: 0.72 }); grade.uniforms.tint.value.set(0.97, 1.03, 0.9); renderer.toneMappingExposure = 1.15; }
-  if (!inside) { cheering = Math.max(0, cheering - dt * 1.4); bloom.strength = look.bloom[0] + 0.9 * cheering ** 2; } // a right guess lights the machine up
+  if (!inside) { bright = reduced.matches ? +!state.quiet : damp(bright, +!state.quiet, 2.2, dt); renderer.toneMappingExposure = look.exposure * lerp(0.3, 1, bright); cheering = Math.max(0, cheering - dt * 1.4); bloom.strength = look.bloom[0] + 0.9 * cheering ** 2; } // a right guess lights the machine up
   composer.render();
 }
 
 const journey = await createJourney({ renderer, canvas, reduced, machine: { scene, camera }, onOpen: () => card.start(1), onDone: () => { document.body.classList.remove('inside'); looks.light(); arrive(); } });
 // You arrive in the code, and it dissolves into the ship. It also shows what the Code button is for.
-let arriving = 0, cheering = 0;
+let arriving = 0, cheering = 0, bright = 1;
 function arrive() {
   if (reduced.matches || state.look === 'code') return;
   setLook('code'); looks.jump();
@@ -583,7 +583,7 @@ renderer.setAnimationLoop(frame);
 window.__app = {
   inspect: card.inspect, journey,
   light: () => onScreen(blockX(state.upto ?? 11), LIGHT_Y), blockAt: (b) => onScreen(blockX(b), LIGHT_Y), fault: card.fault,
-  state: () => ({ ...state, sentence: state.sentence?.text ?? null, explode, flow, stop: card.stop(), stops: card.stops, flying: !!fly, guesses: guesses.map((g) => g.text),
+  state: () => ({ ...state, sentence: state.sentence?.text ?? null, explode, flow, stop: card.stop(), id: card.id(), stops: card.stops, flying: !!fly, guesses: guesses.map((g) => g.text),
     result: shown && { p: shown.p, top: shown.top, lens: shown.lens }, lifts: Object.fromEntries(layers.map((l) => [l.id, l.lift / LIFT])),
     calls: renderer.info.render.calls }),
   screenOf(id, up = byId[id].lift) {

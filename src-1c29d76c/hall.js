@@ -216,15 +216,13 @@ export class Room extends Place {
     // The monitor you will enter. Its glass is the first door.
     const main = monitor(BEIGE); s.add(main);
     this.size = GLASS; this.material = glassMaterial(); this.material.uniforms.depth.value = 0;
-    const g = quad(); for (const [name, v] of [['cell', 0], ['power', 1], ['lit', 0]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(4).fill(v), 1));
-    const glass = new THREE.Mesh(g, this.material); glass.position.z = 0.015; s.add(glass); this.pane = glass;
-    this.canvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 768 });
+    const pane = (cell, on) => { const g = quad(); for (const [name, v] of [['cell', cell], ['power', 1], ['lit', 0]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(4).fill(v), 1)); const m = new THREE.Mesh(g, this.material); m.position.z = 0.015; on.add(m); return m; };
+    this.pane = pane(0, s);
+    this.canvas = Object.assign(document.createElement('canvas'), { width: 2048, height: 768 }); this.material.uniforms.grid.value.set(2, 1); // the sentence left, the numbers right
     this.material.uniforms.image.value = this.image = new THREE.CanvasTexture(this.canvas); this.image.anisotropy = 8;
-    // A second machine, still busy with something.
-    const second = monitor('#a9a78e'); second.position.set(1.5, 0.02, -0.25); second.rotation.y = -0.62; s.add(second);
-    const log = paper(512, 384, (c) => { c.fillStyle = '#06120d'; c.fillRect(0, 0, 512, 384); c.font = '500 17px "Barlow Condensed", sans-serif';
-      for (let y = 26; y < 370; y += 21) { c.fillStyle = r() > 0.85 ? '#d9fff0' : '#4fa58c'; c.fillText(Array.from({ length: 3 + Math.floor(r() * 9) }, () => (r() * 4 - 2).toFixed(3)).join('   '), 22, y); } });
-    const other = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.65), new THREE.MeshBasicMaterial({ map: log, color: '#9adfc4' })); other.position.z = 0.01; second.add(other);
+    // A second machine, older, with the numbers under the text. Its glass is the last door. Turned so the way in passes the tower.
+    const second = monitor('#a9a78e'); second.position.set(1.62, 0.02, -0.25); second.rotation.y = -0.4; s.add(second);
+    this.panes = [this.pane, pane(1, second)]; second.updateMatrixWorld();
     add(new RoundedBoxGeometry(0.42, 0.95, 0.9, 3, 0.02), PLASTIC, 0.84, TOP + 0.475, -0.35, 0.06);
     for (const [y, c] of [[0.15, '#23261f'], [0.02, '#23261f']]) add(new THREE.BoxGeometry(0.32, 0.05, 0.01), plastic(c), 0.87, y - 0.05, 0.105, 0.06);
     // Keyboard: every key its own block, a few pressed by habit.
@@ -247,8 +245,9 @@ export class Room extends Place {
     add(new THREE.CylinderGeometry(0.035, 0.035, 0.8, 12), DARK, -0.35, -1.5, 1.5); for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.42, 0.04, 0.06).translate(0.2, 0, 0), DARK, -0.35, -1.92, 1.5, i * 1.257);
     // The screen is the lamp.
     const lamp = this.lamp = new THREE.SpotLight('#d3f2cd', 3.4, 7, 1.3, 1, 1.35); lamp.position.set(0, 0.05, 0.06); lamp.target.position.set(0, -0.75, 1.6); lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.normalBias = 0.02; lamp.shadow.camera.near = 0.05;
-    const next = new THREE.SpotLight('#8fd0b4', 1.5, 5, 1.1, 1, 1.6); next.position.set(1.42, 0.05, -0.17); next.target.position.set(0.5, -0.7, 1.2);
+    const next = new THREE.SpotLight('#8fd0b4', 1.5, 5, 1.1, 1, 1.6); next.position.set(1.57, 0.05, -0.17); next.target.position.set(0.5, -0.7, 1.2);
     const high = new THREE.DirectionalLight('#c2cba6', 1.15); high.position.set(-2.2, 4, 2.4); high.castShadow = true; high.shadow.mapSize.set(2048, 2048); high.shadow.radius = 6; Object.assign(high.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); high.shadow.normalBias = 0.02;
+    this.next = next; this.wake(0);
     s.add(lamp, lamp.target, next, next.target, high, new THREE.HemisphereLight('#8f9a78', '#0c100a', 0.32));
   }
   settle() {
@@ -256,7 +255,12 @@ export class Room extends Place {
     this.home.position.set(wide ? -1.35 : -0.9, wide ? 1.75 : 1.9, wide ? 2.75 : 3.6);
     this.home.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(this.home.position, at, new THREE.Vector3(0, 1, 0)));
   }
-  glass() { return { position: this.pane.position, quaternion: this.pane.quaternion }; }
+  glass(k) { const p = this.panes[k]; return { position: p.getWorldPosition(new THREE.Vector3()), quaternion: p.getWorldQuaternion(new THREE.Quaternion()) }; }
+  // 0: the sentence is the lamp and the numbers glow faintly. 1: the other way round.
+  wake(v) {
+    v = this.woke = Math.min(1, Math.max(0, v)); this.dim = 1 - 0.6 * v; this.next.intensity = 0.7 + 2.6 * v;
+    this.panes.forEach((p, k) => { p.geometry.attributes.lit.array.fill(k ? -0.55 + 0.75 * v : -0.6 * v); p.geometry.attributes.lit.needsUpdate = true; });
+  }
   write(text, cursor) {
     if (this.now === text + cursor) return; this.now = text + cursor;
     const c = this.canvas.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 768); c.fillStyle = '#fff'; c.font = `500 82px ${FONT}`;
@@ -264,6 +268,12 @@ export class Room extends Place {
     if (cursor) c.fillRect(x + 14, y - 62, 40, 74);
     this.image.needsUpdate = true;
   }
-  tick(dt, t) { this.material.uniforms.time.value = t; this.lamp.intensity = 3.4 + Math.sin(t * 9) * 0.1; }
+  tick(dt, t) {
+    this.material.uniforms.time.value = t; this.lamp.intensity = (3.4 + Math.sin(t * 9) * 0.1) * this.dim;
+    const top = Math.floor(t / 1.7); if (top === this.top || !this.rows) return; this.top = top; // a new line now and then
+    const c = this.canvas.getContext('2d'); c.fillStyle = '#000'; c.fillRect(1024, 0, 1024, 768); c.font = `500 40px ${FONT}`;
+    for (let i = 0; i < 13; i++) { c.fillStyle = i === 12 ? '#fff' : '#8a8a8a'; c.fillText(this.rows[(top + i) % this.rows.length], 1024 + 96, 110 + i * 49); }
+    this.image.needsUpdate = true;
+  }
   reflect() {}
 }
