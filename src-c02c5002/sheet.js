@@ -32,8 +32,8 @@ function lights(values, title) {
 }
 
 // The names under falling columns.
-const names = (g, answer, say, unit) => h('ul', { className: 'names' }, g.map((k) => h('li', { style: `--n:${k.n}`, className: k.rest ? 'rest' : k.w === answer ? 'answer' : '' },
-  k.rest ? [t('all the rest', 'al het andere'), h('b', {}, `${k.n}${unit}`)] : k.n * 8 > Math.max(word(k.w).length, 5) * 6.4 && [word(k.w), h('b', {}, say(k.w))])));
+const names = (g, answer, say, unit) => h('ul', { className: 'names' }, answer && !g.some((k) => k.w === answer) && h('li', { style: '--n:1', className: 'answer' }, word(answer), h('b', {}, say(answer))), g.map((k) => h('li', { style: `--n:${k.n}`, className: k.rest ? 'rest' : k.w === answer ? 'answer' : '' },
+  k.rest ? [t('all the rest', 'al het andere'), h('b', {}, `${k.n - (k.rest.includes(answer) ? 1 : 0)}${unit}`)] : (k.w === answer || k.n * 8 > Math.max(word(k.w).length, 5) * 6.4) && [word(k.w), h('b', {}, say(k.w))])));
 // The head of the cable: its scores before the division by 8, and what softmax makes of them.
 const [CB, CH] = [10, 0];
 const score = (deep, n) => (i, j) => deep.scores[((CB * 12 + CH) * n + i) * n + j] * 0.08;
@@ -57,10 +57,10 @@ const SHEETS = {
     const n = d.tokens.length, noun = d.tokens.indexOf(d.answer), { q, k } = deep.cable, at = strongest(q), j = pick, raw = score(deep, n), total = j === undefined ? 0 : raw(n - 1, j);
     const ask = at.map((i) => q[i] / 1000), has = j === undefined ? null : at.map((i) => k[j][i] / 1000), made = has?.map((v, i) => v * ask[i]);
     return [
-      tiles(d, five(d), j, (i) => { const all = [...new Set([...tried, i])]; act.pick(i, { tried: all }); if (all.includes(noun) && all.length > 2) found(); }, (i) => (told || tried.includes(i) ? signed(raw(n - 1, i)) : '?')),
+      tiles(d, five(d), j, (i) => { const all = [...new Set([...tried, i])]; act.pick(i, { tried: all }); if (all.includes(noun) && all.includes(0)) found(); }, (i) => (told || tried.includes(i) ? signed(raw(n - 1, i)) : '?')),
       h('div', { className: 'mult' },
         role(word(d.tokens[n - 1]), t('asks: the query', 'vraagt: de query'), 'query'), cells(ask, 4.4, 1, 'query'), h('i', {}), h('i', {}),
-        role(has ? word(d.tokens[j]) : '?', t('wears: its key', 'draagt: zijn key'), 'key'), has ? cells(has, 5, 1, 'key') : at.map(() => h('b', { className: 'num key empty' }, '')), h('i', {}), h('i', {}),
+        role(has ? word(d.tokens[j]) : '?', t('wears: its key', 'heeft: zijn key'), 'key'), has ? cells(has, 5, 1, 'key') : at.map(() => h('b', { className: 'num key empty' }, '')), h('i', {}), h('i', {}),
         role('×', t('multiplied', 'vermenigvuldigd'), ''), made ? cells(made, 14) : at.map(() => h('b', { className: 'num empty' }, '')), h('b', { className: `num rest ${made && total - made.reduce((a, b) => a + b) < 0 ? 'down' : ''}` }, made ? signed(total - made.reduce((a, b) => a + b)) : '', h('small', {}, t('other 58', 'andere 58'))),
         h('strong', { className: j === noun ? 'total answer' : 'total' }, made ? `= ${signed(total)}` : '')),
     ];
@@ -113,11 +113,11 @@ const SHEETS = {
   // Every question times every key.
   grid(d, deep, { told, found, since }) {
     const n = d.tokens.length, raw = score(deep, n), all = Array.from({ length: n }, (_, i) => shares(deep, n, i)), noun = d.tokens.indexOf(d.answer);
-    const title = h('p', { className: 'cell' }), tell = (i, j) => { title.replaceChildren(t(`${word(d.tokens[i])} asks, ${word(d.tokens[j])} answers`, `${word(d.tokens[i])} vraagt, ${word(d.tokens[j])} antwoordt`), h('b', {}, j > i ? t('shut', 'dicht') : t(`${num(all[i][j] * 100, 0)} wires`, `${num(all[i][j] * 100, 0)} draden`))); };
+    const title = h('p', { className: 'cell' }), tell = (i, j) => { title.replaceChildren(...(j > i ? [t(`${word(d.tokens[i])} cannot see ${word(d.tokens[j])}: it comes later.`, `${word(d.tokens[i])} kan ${word(d.tokens[j])} niet zien: dat komt later.`)] : [t(`${word(d.tokens[i])} asks, ${word(d.tokens[j])} answers`, `${word(d.tokens[i])} vraagt, ${word(d.tokens[j])} antwoordt`), h('b', {}, t(`${num(all[i][j] * 100, 0)} wires`, `${num(all[i][j] * 100, 0)} draden`))])); };
     const canvas = h('canvas', { className: 'matrix', role: 'img', 'aria-label': t('Grid: every row is a word that asks, every column a word that answers', 'Rooster: elke rij is een woord dat vraagt, elke kolom een woord dat antwoordt') });
     grid(canvas, d.tokens, raw, (i, j) => all[i][j] ?? 0, { full: told, shares: true, at: [n - 1, noun], born: since, point: tell }); tell(n - 1, noun);
     const go = !told && button(t('Let every word ask', 'Laat elk woord vragen'), found); if (go) go.classList.add('go');
-    return [h('div', { className: 'beside' }, canvas, h('div', {}, title, told ? h('p', {}, t(`${n} × ${n} cells, 64 multiplications each: ${number(n * n * 64)}, in one go. Choose a cell.`, `${n} × ${n} vakjes, elk 64 keer vermenigvuldigen: ${number(n * n * 64)}, in één klap. Kies een vakje.`)) : go))];
+    return [h('div', { className: 'beside' }, canvas, h('div', {}, title, told ? h('p', {}, t(`${n} × ${n} cells. Choose a cell.`, `${n} × ${n} vakjes. Kies een vakje.`)) : go))];
   },
   // The odds themselves, as 100 columns of code. Chance picks one.
   fall(d, deep, { drawn = null, since, cut }, act) {
@@ -131,7 +131,7 @@ const SHEETS = {
     const pull = (all) => () => { const at = Math.floor(Math.random() * 100), w = all[at]; act.draw(at); found?.(); act.further(w); };
     if (after) { // the drawn piece is in the sentence; these are the odds behind it
       const run = after.run, g = groups(run.columns), odds = Object.fromEntries(run.top), canvas = h('canvas', { className: 'fall', role: 'img', 'aria-label': run.top.slice(0, 5).map(([w, p]) => `${word(w)} ${percent(p)}`).join(', ') }); fall(canvas, run.columns, null, { born: since });
-      return [canvas, names(g, null, (w) => (odds[w] ? percent(odds[w]) : ''), '%'), h('div', { className: 'chance' }, h('p', {}, t('Chance picked ', 'Het lot koos '), h('b', { className: 'answer' }, word(after.piece)), t('. These are the odds for the piece after it.', '. Dit zijn de kansen voor het stukje erna.')), button(t('Take it back', 'Haal het weer weg'), act.again))];
+      return [canvas, names(g, null, (w) => (odds[w] ? percent(odds[w]) : ''), '%'), h('div', { className: 'chance' }, h('p', {}, t('Chance picked ', 'Het lot koos '), h('b', { className: 'answer' }, word(after.piece)), t('. Now the odds for the piece after it.', '. Nu de kansen voor het stukje erna.')), button(t('Take it back', 'Haal het weer weg'), act.again))];
     }
     const best = deep.logits[0][1], share = (behind) => Math.exp(-behind / heat), list = deep.logits.map(([w, v]) => [w, share(best - v)]), others = deep.others.reduce((s, n, i) => s + n * share((i + 0.5) / 20), 0);
     const sum = list.reduce((s, [, v]) => s + v, others), known = new Set(list.map(([w]) => w)), spare = deep.columns.filter((w) => !known.has(w)), count = [...list.map(([w, v]) => [w, v / sum * 100]), [null, others / sum * 100]].map(([w, v]) => [w, Math.floor(v), v % 1]);
@@ -178,7 +178,7 @@ const SHEETS = {
       return step === 0 ? num(raw(to) * 8, 0) : step < 3 ? num(raw(to)) : percent(w[to]);
     };
     return [
-      h('div', { className: 'steps5', role: 'group', 'aria-label': t('Step', 'Stap') }, [t('Query × key', 'Vraag × sleutel'), t('Divide by 8', 'Delen door 8'), t('Shut the future', 'Toekomst dicht'), 'Softmax', t('Write', 'Schrijven')].map((t, i) => button(`${i + 1}. ${t}`, () => act.step(i), i === step))),
+      h('div', { className: 'steps5', role: 'group', 'aria-label': t('Step', 'Stap') }, ['Query × key', t('Divide by 8', 'Delen door 8'), t('Shut the future', 'Toekomst dicht'), 'Softmax', t('Write', 'Schrijven')].map((t, i) => button(`${i + 1}. ${t}`, () => act.step(i), i === step))),
       h('div', { className: 'row cells', style: `--n:${n}` }, d.tokens.map((piece, to) => h('button', { type: 'button', className: `${to === from ? 'from' : ''} ${to > from && step >= 2 ? 'shut' : ''}`, onclick: () => act.from(to), title: t('Look from this piece', 'Kijk vanaf dit stukje') },
         h('span', {}, word(piece)), h('b', {}, cell(to)), h('i', { style: `--v:${to > from && step >= 2 ? 0 : step < 3 ? Math.max(0, Math.min(1, (raw(to) + 4) / 12)) : w[to]}` })))),
       h('p', {}, SAY[step]),
@@ -219,7 +219,7 @@ const SHEETS = {
       h('div', {},
       h('div', { className: 'work' }, [[t('With memory', 'Met geheugen'), m, cache], [t('Without', 'Zonder'), m * (m + 1) / 2, !cache]].map(([name, v, on]) => [h('span', { className: on ? 'on' : '' }, name), h('i', { className: on ? 'on' : '', style: `--v:${v / (n * (n + 1) / 2)}` }), h('b', {}, `${v}`)]),
         h('small', {}, t(`times a piece worked out, after ${m} pieces`, `keer een stukje doorgerekend, na ${m} stukjes`))),
-      h('p', {}, h('b', {}, cache ? t(`Worked out now: 1 piece. Kept: ${m - 1}.`, `Nu berekend: 1 stukje. Bewaard: ${m - 1}.`) : t(`Worked out now: all ${m} pieces, again.`, `Nu berekend: alle ${m} stukjes, opnieuw.`)), t(' A piece only looks back. So when something is added behind it, nothing changes for the old pieces, and you can keep their keys and values. That is called a KV cache. We checked: the old numbers stay the same.', ' Een stukje kijkt alleen terug. Komt er iets achteraan, dan verandert er voor de oude stukjes dus niets, en kun je hun sleutels en waarden bewaren. Dat heet een KV-cache. We hebben het nagemeten: de oude getallen blijven gelijk.')))),
+      h('p', {}, h('b', {}, cache ? t(`Worked out now: 1 piece. Kept: ${m - 1}.`, `Nu berekend: 1 stukje. Bewaard: ${m - 1}.`) : t(`Worked out now: all ${m} pieces, again.`, `Nu berekend: alle ${m} stukjes, opnieuw.`)), t(' A piece only looks back. So when something is added behind it, nothing changes for the old pieces, and you can keep their keys and values. That is called a KV cache. We checked: the old numbers stay the same.', ' Een stukje kijkt alleen terug. Komt er iets achteraan, dan verandert er voor de oude stukjes dus niets, en kun je hun keys en values bewaren. Dat heet een KV-cache. We hebben het nagemeten: de oude getallen blijven gelijk.')))),
     ];
   },
 };

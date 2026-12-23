@@ -480,7 +480,7 @@ function release(ev) {
     if (card.waits()) return;
     if (found.object === found.layer.pods && state.focus === found.layer.id) return set({ head: found.instanceId });
     if (found.object === found.layer.nodes && state.focus === found.layer.id) return set({ from: found.instanceId });
-    return card.inspect(found.layer.id);
+    return card.choose(found.layer.id);
   }
   if (pulled?.moved && card.faulty() && pulled.stop === card.stop()) card.suspect(pulled.layer.id);
 }
@@ -538,7 +538,7 @@ function showGuesses(dt) {
     g.column.position.set(at, COLUMN_Y, 0); g.foot.position.set(at, COLUMN_Y, 0);
     g.ghost.visible = on && touched && !state.hidden; g.ghost.position.set(at, COLUMN_Y, 0); g.ghost.scale.y = Math.max(0.02, g.base * COLUMN_H);
     if (s) g.m.position.set(blockX(s.middle), COLUMN_Y + COLUMN_H + 0.32 + s.row * (phone.matches ? 0.3 : 0.44), 0);
-    fade(g.m, on && !!s && !state.mute && !(phone.matches && s.to === 11)); // on a phone the sentence above already says the last one
+    fade(g.m, on && !!s && !state.mute && !(phone.matches && (s.to === 11 || card.fault()))); // on a phone the sentence above already says the last one
   }
   const said = (showing && flow === 1);
   const lamp = showing && card.scrubs() && flow === 1 && !state.focus;

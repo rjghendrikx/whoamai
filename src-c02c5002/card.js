@@ -38,15 +38,16 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     await Promise.all([pulse, Promise.race([wait(4500), new Promise((go) => { addEventListener('pointerdown', go, { once: true }); addEventListener('keydown', go, { once: true }); })])]);
     line.hidden = true;
   }
-  let leaving = false; // the pulse at the end: everything goes dark, and you are back at the desk
+  let leaving = false, chosen = null; // the pulse at the end: everything goes dark, and you are back at the desk
   const seen = new Set(), done = () => !(here().ask || here().cut) || seen.has(stop), locked = () => !!here().cable;
-  function found() { if (done()) return; seen.add(stop); cheer(); render(); }
+  let scene = 0;
+  function found() { if (done()) return; seen.add(stop); scene = element.querySelector('.scene')?.offsetHeight ?? 0; cheer(); render(); }
   let moved = 0;
   // The head and the piece this stop is about.
   const home = () => ({ head: here().head ?? state.head, from: here().from ?? PROMPTS[here().prompt].tokens.length - 1 });
   function go(i) {
     const from = stop; moved = performance.now();
-    stop = i; reading++; sliding = false; tried = proof = part = null; view = 'tour'; problem = ''; deeper = false; element.style.minHeight = '';
+    stop = i; reading++; sliding = false; tried = proof = part = null; view = 'tour'; problem = ''; deeper = false; scene = 0; element.style.minHeight = '';
     const s = here();
     fault = s.fault ? { ring: FAULTS[0], found: false } : null;
     set({ open: !s.closed, prompt: s.prompt, sentence: null, focus: s.focus ?? null, out: {}, hidden: fault?.ring ?? null, hint: null, guess: !!s.guess, mute: !!s.mute, upto: null,
@@ -72,7 +73,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   function lepel(s) {
     const d = prompt(), noun = word(d.answer), run = shown(), all = s.swap;
     if (!state.cabled) return [...s.text.map((line) => p(line)), p(t('Put bridge where spoon was.', 'Vervang spoon door bridge.'), 'ask'), words([all[1]])];
-    if (!done()) return [p(t(`Now there is no ${noun}. So it doesn’t need the film: it looks back in your sentence.`, `Nu is er geen ${noun}. Het heeft de film dus niet nodig: het kijkt terug in jouw zin.`)),
+    if (!done()) return [p(t(`Now there is no ${noun}. So it doesn’t need the film: it looks back in your sentence.`, `Nu is er geen ${noun}. Het hoeft de film dus niet te kennen: het kijkt gewoon terug in jouw zin.`)),
       p(t(`This cable carries ${noun} from your sentence to the end. Cut it.`, `Deze kabel brengt ${noun} van jouw zin naar het einde. Knip hem door.`), 'ask')];
     const top = run && word(run.top[0][0]), gone = top !== noun, second = run && word(run.top.find(([w]) => ![top, noun].includes(word(w)))[0]);
     return [
@@ -87,6 +88,12 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     if (fault && !fault.found && !ABOUT[id]) return suspect(id);
     view = 'part'; part = id; set({ focus: id, hint: null }); element.scrollTop = 0;
   }
+  // On the workbench one click takes a ring out, and another puts it back.
+  function choose(id) {
+    if (!here().bench || view !== 'tour' || ABOUT[id]) return inspect(id);
+    const { [id]: gone, ...rest } = state.out, together = { ...state.out, [id]: 1 };
+    chosen = id; pulled(gone ? rest : canAnswer(prompt(), together) ? together : { [id]: 1 }); render();
+  }
   // The visitor pulled something: `out` is the new set of parts that are out.
   function pulled(out, id) {
     if (locked()) return;
@@ -97,7 +104,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     if (!fault || fault.found) return;
     element.style.minHeight = `${element.offsetHeight}px`; // so Next does not slide under your finger
     tried = +ring.slice(1); fault.found = tried === +fault.ring.slice(1); view = 'tour'; part = null;
-    set({ focus: null, hint: ring, ...(fault.found && { hidden: null }) }, { replay: fault.found }); render(); if (fault.found) element.querySelector('.after')?.scrollIntoView({ block: 'nearest' });
+    set({ focus: null, hint: ring, ...(fault.found && { hidden: null }) }, { replay: fault.found }); render(); element.scrollTop = 0;
   }
   function newFault() {
     const rest = FAULTS.filter((f) => f !== fault.ring);
@@ -107,7 +114,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
 
   // Pieces ------------------------------------------------------------------
   const bars = (run) => h('div', { className: 'bars' }, run.top.map(([w, q]) => [
-    h('span', { className: w === prompt().answer ? 'answer' : '' }, word(w)), h('i', { style: `--p:${q}` }), h('span', {}, percent(q))]));
+    h('span', { className: w === prompt().answer ? 'answer' : '' }, w[0] !== ' ' && run.top.some(([o]) => o !== w && word(o) === word(w)) ? t(`${word(w)} (no space)`, `${word(w)} (zonder spatie)`) : word(w)), h('i', { style: `--p:${q}` }), h('span', {}, percent(q))]));
   const steps = (run, label) => h('ol', { className: 'steps', 'aria-label': label }, stretches(run).map((s) =>
     h('li', { className: s.w === prompt().answer ? 'answer' : '' }, h('span', {}, s.from === s.to ? s.from + 1 : `${s.from + 1}–${s.to + 1}`), word(s.w))));
   const slider = (label, value, oninput, max = 100, text = null) => h('label', { className: 'slider' }, h('span', {}, label), h('output', {}, text ?? ''),
@@ -136,11 +143,19 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     if (!run) return [];
     const base = prompt().runs[''], amount = names.length === 1 ? state.out[names[0]] : 1;
     const what = names.length === 1 && names[0] === here().snip ? t('this cable', 'deze kabel') : names.length > 1 ? names.every((k) => k[0] === 'h') ? t(`${names.length} cables`, `${names.length} kabels`) : t(`${names.length} parts`, `${names.length} onderdelen`) : names.length ? partName(names[0]) : '';
+    const now = run.top[0][0] === prompt().answer || !names.length ? '' : t(` Now it says ${word(run.top[0][0])}.`, ` Nu zegt het ${word(run.top[0][0])}.`), whole = here().bench && view === 'tour';
     return [
-      names.length > 0 && p(t(`${amount > 0.995 ? 'Without' : `${Math.round(amount * 100)}% gone:`} ${what}${amount > 0.995 ? ',' : '.'} ${word(prompt().answer)} goes from ${percent(base.p)} to ${percent(run.p)}.`, `${amount > 0.995 ? 'Zonder' : `${Math.round(amount * 100)}% weg:`} ${what}${amount > 0.995 ? ` gaat ${word(prompt().answer)}` : `. ${word(prompt().answer)} gaat`} van ${percent(base.p)} naar ${percent(run.p)}.`), 'result'),
-      bars(run),
-      names.length > 0 && !(view === 'part' && names.length === 1 && names[0] === part) && !(here().dial && turned() > 0) && button(names.length > 1 ? t('Put all back', 'Alles terug') : t('Put it back', 'Zet terug'), () => { view = 'tour'; pulled({}); if (here().focus) set({ focus: here().focus, ...home() }); }, { className: 'do' }),
+      whole && !names.length && p(t(`With everything in place it says ${word(run.top[0][0])}: ${percent(run.top[0][1])}.`, `Met alles op zijn plek zegt het ${word(run.top[0][0])}: ${percent(run.top[0][1])}.`), 'result'),
+      names.length > 0 && p(t(`${amount > 0.995 ? 'Without' : `${Math.round(amount * 100)}% gone:`} ${what}${amount > 0.995 ? ',' : '.'} ${word(prompt().answer)} goes from ${percent(base.p)} to ${percent(run.p)}.${now}`, `${amount > 0.995 ? 'Zonder' : `${Math.round(amount * 100)}% weg:`} ${what}${amount > 0.995 ? ` gaat ${word(prompt().answer)}` : `. ${word(prompt().answer)} gaat`} van ${percent(base.p)} naar ${percent(run.p)}.${now}`), 'result'),
+      bars(whole ? { ...run, top: run.top.slice(0, 3) } : run),
+      names.length > 0 && !whole && !(view === 'part' && names.length === 1 && names[0] === part) && !(here().dial && turned() > 0) && button(names.length > 1 ? t('Put all back', 'Alles terug') : t('Put it back', 'Zet terug'), () => { view = 'tour'; pulled({}); if (here().focus) set({ focus: here().focus, ...home() }); }, { className: 'do' }),
     ];
+  }
+  // Below the rings, so they do not slide away under your pointer when it appears.
+  function elsewhere() {
+    const run = shown(), out = Object.keys(state.out);
+    return run && out.length === 1 && 'am'.includes(out[0][0]) && !state.sentence && run.top[0][0] !== prompt().answer
+      ? p(t('Only this sentence? Choose another one: the ring stays out.', 'Alleen bij deze zin? Kies een andere: de ring blijft eruit.'), 'quiet') : '';
   }
   const LIVE = {
     scrub: () => slider(t('Light in block', 'Licht in blok'), state.upto ?? 11, (e) => set({ upto: +e.target.value }), 11, `${(state.upto ?? 11) + 1}`),
@@ -152,24 +167,25 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   const steady = (s) => !!(s.dial || s.scrub || s.snip);
   function idea(s) {
     if (s.cut) return lepel(s);
-    // With the controls on the card itself the text above them stays, so nothing moves under your finger; what you saw comes below.
-    return done() && !steady(s) ? [p(s.after.replace('{thing}', word(prompt().answer)), 'after')] : [...s.text.map((line) => p(line)), p(s.ask, 'ask')];
+    // With the controls on the card itself nothing above them may move under your finger: the text stays and what you saw comes below, or on a phone it takes the text's place at the same height.
+    if (steady(s)) return [h('div', { className: 'scene', style: scene ? `min-height:${scene}px` : '' }, small() && saw(s) ? p(s.after, 'after') : [...s.text.map((line) => p(line)), p(s.ask, 'ask')])];
+    return done() ? [p(s.after.replace('{thing}', word(prompt().answer)), 'after')] : [...s.text.map((line) => p(line)), p(s.ask, 'ask')];
   }
   function faulty() {
     const top = shown() && word(shown().top[0][0]), n = tried + 1, first = +fault.ring.slice(1) + 1;
+    const result = p(!fault.found ? t(`Block ${n} is healthy again. It still says ${top}.`, `Blok ${n} is weer gezond. Het zegt nog steeds ${top}.`)
+        : t(`Block ${n} is healthy again, and ${word(prompt().answer)} is back. It was ${partName(fault.ring)}.`, `Blok ${n} is weer gezond, en ${word(prompt().answer)} is terug. Het was ${partName(fault.ring)}.`), 'after');
     return [
-      h('div', { className: 'compare' }, h('b', {}, t('Healthy', 'Gezond')), steps(prompt().runs[''], t('Healthy machine', 'Gezonde machine')), h('b', {}, fault.found ? t('Repaired', 'Gemaakt') : t('Broken', 'Kapot')), h('div', { id: 'live' })),
+      ...(fault.found ? [result, p(t(`The guess first differed in block ${first}, and that is where the fault was. In a real model that is only a first clue. Researchers do put healthy parts into a faulty computation, to see what repairs it.`, `De gok week voor het eerst af in blok ${first}, en daar zat de fout. In een echt model is dat alleen een eerste aanwijzing. Onderzoekers doen dit echt: ze zetten een gezond stuk in een kapotte berekening en kijken of het antwoord terugkomt.`)), button(t('Hide another fault', 'Verstop een andere fout'), newFault, { className: 'do' })] : []),
+      h('div', { className: 'compare' }, h('b', {}, t('Healthy', 'Gezond')), steps(prompt().runs[''], t('Healthy machine', 'Gezonde machine')), h('b', {}, fault.found ? t('Repaired', 'Hersteld') : t('Broken', 'Kapot')), h('div', { id: 'live' })),
       p(t('Put a healthy block back', 'Zet een gezond blok terug'), 'ask'),
-      h('div', { className: 'heads blocks', role: 'group', 'aria-label': t('Put a healthy block back', 'Zet een gezond blok terug') }, Array.from({ length: 12 }, (_, b) => button(b + 1, () => inspect(`a${b}`), { 'aria-pressed': tried === b }))),
-      tried !== null && p(!fault.found ? t(`Block ${n} is healthy again. It still says ${top}.`, `Blok ${n} is weer gezond. Het zegt nog steeds ${top}.`)
-        : t(`Block ${n} is healthy again, and ${word(prompt().answer)} is back. It was ${partName(fault.ring)}.`, `Blok ${n} is weer gezond, en ${word(prompt().answer)} is terug. Het was ${partName(fault.ring)}.`), 'after'),
-      ...(fault.found ? [p(t(`The guess first differed in block ${first}, and that is where the fault was. In a real model that is only a first clue. Researchers do put healthy parts into a faulty computation, to see what repairs it.`, `De gok week voor het eerst af in blok ${first}, en daar zat de fout. In een echt model is dat alleen een eerste aanwijzing. Onderzoekers zetten wel echt gezonde stukken in een zieke berekening, om te zien wat het herstelt.`)),
-        button(t('Hide another fault', 'Verstop een andere fout'), newFault, { className: 'do' })] : []),
+      h('div', { className: 'heads blocks', role: 'group', 'aria-label': t('Put a healthy block back', 'Zet een gezond blok terug') }, Array.from({ length: 12 }, (_, b) => button(b + 1, () => inspect(`a${b}`), { 'aria-pressed': tried === b, disabled: fault.found }))),
+      !fault.found && tried !== null && result,
     ];
   }
   // Every ring as a button, for keyboards and thumbs.
   const rings = () => h('div', { className: 'rings', role: 'group', 'aria-label': t('Choose a ring', 'Kies een ring') }, ['a', 'm'].map((k) => [h('span', { className: k }, k === 'a' ? t('black: fetches', 'zwart: haalt op') : t('red: works on it', 'rood: verwerkt')), ...Array.from({ length: 12 }, (_, b) =>
-    button(b + 1, () => inspect(`${k}${b}`), { className: k, 'aria-label': capital(partName(`${k}${b}`)), 'aria-pressed': state.hint === `${k}${b}` || !!state.out[`${k}${b}`] }))]).flat());
+    button(b + 1, () => choose(`${k}${b}`), { className: k, 'aria-label': capital(partName(`${k}${b}`)), 'aria-pressed': state.hint === `${k}${b}` || !!state.out[`${k}${b}`] }))]).flat());
   function bench() {
     const type = async (e, longer) => {
       e?.preventDefault(); problem = '';
@@ -182,10 +198,11 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
       } catch (err) { if (turn !== reading) return; problem = err.message === 'lang' ? t(`That is too long. Keep it under ${LONGEST} pieces.`, `Dat is te lang. Houd het onder ${LONGEST} stukjes.`) : err.message === 'leeg' ? t('Type a sentence first.', 'Typ eerst een zin.') : t('That did not work. Try another sentence.', 'Dat lukte niet. Probeer een andere zin.'); render(); }
     };
     const more = () => { const run = prompt().live && shown()?.scores ? shown() : null; if (run) type(null, prompt().text + draw(run, heat)); }, full = prompt().tokens.length >= LONGEST;
-    return [
-      h('select', { 'aria-label': t('Sentence', 'Zin'), onchange: (e) => { reading++; problem = typed = ''; set({ prompt: e.target.value, sentence: null, out: {}, focus: null, guess: true, upto: null }, { replay: true }); } },
+    const choice = h('select', { 'aria-label': t('Sentence', 'Zin'), onchange: (e) => { reading++; problem = typed = ''; const out = canAnswer(PROMPTS[e.target.value], state.out) ? state.out : {}; set({ prompt: e.target.value, sentence: null, out, focus: null, guess: true, upto: null }, { replay: true }); } },
         NAMES.map((n) => h('option', { value: n, selected: !state.sentence && n === state.prompt }, PROMPTS[n].text)), state.sentence && h('option', { selected: true }, state.sentence.text)),
-      rings(), h('div', { id: 'live' }),
+      back = Object.keys(state.out).length > 0 && h('div', { className: 'pull' }, button(Object.keys(state.out).length > 1 ? t('Put all back', 'Alles terug') : t('Put it back', 'Zet terug'), () => { pulled({}); render(); }, { className: 'do' }), button(t('Look inside', 'Kijk erin'), () => inspect(chosen && state.out[chosen] ? chosen : Object.keys(state.out)[0]), { className: 'do', id: 'inside' })), result = h('div', { id: 'live' }), also = h('div', { id: 'also' });
+    return [
+      ...(small() ? [rings(), result, back, also, choice] : [choice, result, rings(), back, also]), // on a phone the rings and what they do fit above the fold
       ...(live.status === 'ready' ? [
         h('form', { onsubmit: type }, h('input', { type: 'text', id: 'own', value: typed || state.sentence?.text || '', placeholder: t('Type an English sentence', 'Typ een Engelse zin'), 'aria-label': t('Your own sentence', 'Eigen zin'), oninput: (e) => { typed = e.target.value; } }), h('button', { type: 'submit', className: 'do' }, t('Read', 'Lees'))),
         problem && p(problem, 'quiet'),
@@ -204,16 +221,16 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     return [
       stop > 0 && chapters(),
       h('h1', {}, s.title),
-      ...(s.ask || s.cut ? idea(s) : s.evidence && proof !== null ? [] : s.text.map((line) => p(line))), // read by now; make room for the answer
+      ...(s.ask || s.cut ? idea(s) : (s.evidence && proof !== null) || fault?.found ? [] : s.text.map((line) => p(line))), // read by now; make room for the answer
       ...(s.evidence ? [h('div', { className: 'options' }, s.evidence.map(([claim], i) => button(claim, () => { proof = i; render(); }, { 'aria-pressed': proof === i }))), proof !== null && p(s.evidence[proof][1])] : []),
       ...(s.fault ? faulty() : []),
       ...(s.bench ? bench() : []),
       s.snip && !state.out[s.snip] && button(t('Cut it', 'Knip hem door'), () => pulled({ [s.snip]: 1 }), { className: 'do', id: 'snip' }),
-      ...(s.fault || s.bench || s.evidence ? [] : [s.dial && p(t('Cables cut', 'Kabels doorgeknipt'), 'result'), s.dial && dial(), s.scrub && h('div', { id: 'live' }), !small() && saw(s), !s.scrub && h('div', { id: 'live' }), small() && saw(s)]),
-      ...(deeper && s.more && done() ? s.more.map((line) => p(line)) : []),
-      s.more && done() && button(deeper ? t('Less', 'Minder diep') : t('Deeper', 'Dieper'), () => { deeper = !deeper; render(); if (deeper && small()) element.querySelector('#deeper').scrollIntoView({ behavior: 'smooth', block: 'end' }); }, { className: 'do', id: 'deeper', 'aria-expanded': deeper }),
+      ...(s.fault || s.bench || s.evidence ? [] : [s.dial && p(t('Cables cut', 'Kabels doorgeknipt'), 'result'), s.dial && dial(), s.scrub && h('div', { id: 'live' }), !small() && saw(s), !s.scrub && h('div', { id: 'live' })]),
+      ...(deeper && s.more && done() ? s.more.map((line) => p(line, 'deep')) : []),
       h('div', { className: 'nav' },
-        h('span', { className: 'count' }, stop ? s.part : ''),
+        h('span', { className: 'count' }, stop && !(s.more && done()) ? s.part : ''),
+        s.more && done() && button(deeper ? t('Less', 'Minder') : t('Deeper', 'Dieper'), () => { deeper = !deeper; render(); if (deeper) element.querySelector('.deep').scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' }); }, { id: 'deeper', 'aria-expanded': deeper }),
         stop > 0 && button(t('Back', 'Terug'), () => go(stop - 1)),
         last ? button(t('Start again', 'Begin opnieuw'), async () => { if (leaving) return; leaving = true; await ending(); leaving = false; seen.clear(); go(0); }, { className: 'main' }) : button(s.next ?? t('Next', 'Verder'), next, { className: 'main', id: 'next' })),
     ];
@@ -221,21 +238,21 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   function detail() {
     const d = prompt(), about = ABOUT[part], ring = part[0] === 'h' ? `a${part.slice(1).split('.')[0]}` : part, attention = ring[0] === 'a', one = `h${ring.slice(1)}.${state.head}`;
     const gone = (state.out[part] ?? 0) > 0.995, change = (name, amount) => {
-      const together = { ...state.out, [name]: amount };
-      pulled(canAnswer(prompt(), together) ? together : { [name]: amount }, part);
+      const { [name]: was, ...rest } = state.out, only = amount ? { [name]: amount } : {}, together = { ...rest, ...only };
+      pulled(canAnswer(prompt(), together) ? together : only, part);
     };
     return [
       h('h1', {}, nameOf(part)),
-      !about && h('div', { className: 'takeout' }, button(gone ? t('Put it back', 'Zet terug') : part[0] === 'h' ? t('Take this head out', 'Haal deze kop eruit') : t('Take this ring out', 'Haal deze ring eruit'), () => { change(part, gone ? 0 : 1); render(); }, { className: 'do', id: 'takeout' }), h('output', { id: 'odds' })),
+      !about && h('div', { className: 'takeout' }, button(gone ? t('Put it back', 'Zet terug') : part[0] === 'h' ? t('Take this head out', 'Haal deze kop eruit') : t('Take this ring out', 'Haal deze ring eruit'), () => { change(part, gone ? 0 : 1); if (gone && !Object.keys(state.out).length) set({ focus: ring }); render(); }, { className: 'do', id: 'takeout' }), h('output', { id: 'odds' })),
       p(about ? about[1] : attention ? t('Twelve heads fetch information from earlier pieces. Choose a head and a piece. Take the head out and you see whether the answer needs it. If nothing happens, another head may have taken over.', 'Twaalf koppen halen informatie op bij eerdere stukjes. Kies een kop en een stukje. Haal hem weg en je ziet of het antwoord hem nodig heeft. Gebeurt er niets, dan kan een andere kop het hebben overgenomen.')
         : t(`This ring works on what was fetched. It holds 3072 neurons; ${d.active[+ring.slice(1)]} of them switch on at the last piece of this sentence.`, `Deze ring verwerkt wat er is opgehaald. Er zitten 3072 neuronen in; ${d.active[+ring.slice(1)]} daarvan gaan aan bij het laatste stukje van deze zin.`)),
-      (state.sentence || Object.keys(state.out).length > 0) && !about && p(state.sentence ? t('The separate sums exist only for the sentences in the list. Looking and taking out do work here.', 'De losse sommen zijn er alleen voor de zinnen uit de lijst. Kijken en weghalen werkt hier wel.') : t('With a part out you see the outcome, not the sum. Put it back to see the sum.', 'Met een onderdeel eruit zie je de uitkomst, niet de som. Zet het terug om de som te zien.'), 'quiet'),
+      (state.sentence || Object.keys(state.out).length > 0) && !about && p(state.sentence ? t('The separate sums exist only for the sentences in the list. Looking and taking out do work here.', 'De losse sommen zijn er alleen voor de zinnen uit de lijst. Kijken en weghalen werkt hier wel.') : t('Put the ring back to see its numbers again.', 'Zet de ring terug om zijn getallen weer te zien.'), 'quiet'),
       ...(state.focus && attention && !about ? reader() : []),
       ...(part === 'tokens' ? d.tokens.map((t, i) => [t, i]).filter(([t]) => word(t).length > 2).slice(0, 6).map(([t, i]) => p(`${word(t)}: ${d.neighbours[i].join(', ')}`, 'quiet')) : []),
-      !about && part[0] !== 'h' && slider(t('Or part of the way', 'Of voor een deel'), Math.round((state.out[ring] ?? 0) * 100), (e) => change(ring, e.target.value / 100)),
+      !about && part[0] !== 'h' && slider(t('Or take it out halfway', 'Of haal hem er half uit'), Math.round((state.out[ring] ?? 0) * 100), (e) => change(ring, e.target.value / 100)),
       !about && attention && state.focus && button(t(`Take out only head ${state.head + 1}`, `Haal alleen kop ${state.head + 1} eruit`), () => { part = one; change(one, 1); }, { className: 'do', id: 'onehead' }),
       h('div', { id: 'live' }),
-      h('div', { className: 'nav' }, h('span', { className: 'count' }), button(t('Back to the story', 'Terug naar het verhaal'), () => { view = 'tour'; const s = here(); set({ focus: s.focus && !Object.keys(state.out).length ? s.focus : null, ...home() }); render(); }, { className: 'main', id: 'back' })),
+      h('div', { className: 'nav' }, h('span', { className: 'count' }), button(t('Back to the story', 'Terug naar het verhaal'), () => { view = 'tour'; const s = here(), out = s.bench || (fault && !fault.found) ? state.out : {}; set({ ...home(), out, focus: s.focus && !Object.keys(out).length ? s.focus : null }); render(); }, { className: 'main', id: 'back' })),
     ];
   }
 
@@ -249,6 +266,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
       : fault?.found && Object.keys(state.out).length ? outcome() : s.fault ? [steps(shown(), t('This machine', 'Deze machine'))] : s.scrub && !Object.keys(state.out).length ? [LIVE.scrub()] : s.bench || Object.keys(state.out).length ? outcome() : [];
     if (s.scrub && view === 'tour' && !Object.keys(state.out).length && box.querySelector('output')) { box.querySelector('output').textContent = (state.upto ?? 11) + 1; box.querySelector('input').value = state.upto ?? 11; return; }
     box.replaceChildren(...parts.filter(Boolean));
+    element.querySelector('#also')?.replaceChildren(elsewhere());
     const range = element.querySelector('.slider:not(#live *) input');
     if (!range || range === document.activeElement || !part || part[0] === 'h' || ABOUT[part] || view !== 'part') return;
     range.value = Math.round((state.out[part] ?? 0) * 100);
@@ -268,6 +286,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     if (small() && !slot) element.querySelector('.nav').before(sheet.element);
     else if (element.contains(sheet.element)) element.after(sheet.element);
   }
+  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const more = () => element.classList.toggle('more', element.scrollHeight - element.scrollTop - element.clientHeight > 12); // there is more below
   element.addEventListener('scroll', more, { passive: true });
   function render() {
@@ -283,6 +302,6 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     more();
     if (old) (all().find((el) => !el.disabled && key(el) === was) ?? element.querySelector('.main'))?.focus({ preventScroll: true });
   }
-  return { element, swapTo, render, follow: () => (here().cut && view === 'tour' ? render() : follow()), next, inspect, suspect, pulled, waits: locked, snip, snips: () => !!here().cut, due: () => !!here().cut && state.cabled && !done(), start: (i) => go(Math.max(0, STOPS.findIndex((s, n) => s.id === i || String(n) === String(i)))), stop: () => stop, id: () => here().id, swaps: () => !!here().swap && !(here().cut && state.cabled && !done()), stops: STOPS.length - 1,
+  return { element, swapTo, choose, render, follow: () => (here().cut && view === 'tour' ? render() : follow()), next, inspect, suspect, pulled, waits: locked, snip, snips: () => !!here().cut, due: () => !!here().cut && state.cabled && !done(), start: (i) => go(Math.max(0, STOPS.findIndex((s, n) => s.id === i || String(n) === String(i)))), stop: () => stop, id: () => here().id, swaps: () => !!here().swap && !(here().cut && state.cabled && !done()), stops: STOPS.length - 1,
     scrubs: () => !!here().scrub, faulty: () => !!fault && !fault.found, fault: () => fault?.ring };
 }
