@@ -27,7 +27,7 @@ export function fall(canvas, columns, answer, { born = performance.now(), lit = 
     x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, total, high); x.textAlign = 'center'; x.fontStretch = 'extra-condensed';
     let at = 0;
     g.forEach((k, gi) => { for (let j = 0; j < k.n; j++, at++) {
-      const w = word(k.rest ? k.rest[j] : k.w), colour = k.rest ? INK.rest : k.w === answer ? INK.answer : INK.other, spell = k.rest ? w : `${w} `;
+      const w = word(k.rest ? k.rest[j] : k.w), colour = (k.rest ? k.rest[j] : k.w) === answer ? INK.answer : k.rest ? INK.rest : INK.other, spell = k.rest ? w : `${w} `;
       const px = ((at % per) + 0.5) * W + (narrow ? 0 : gi * GAP), top = Math.floor(at / per) * deck, dim = lit === null || lit === at ? 1 : 0.16;
       const head = calm.matches ? 99 : ((t - born) / 1000 - ((at * 0.618) % 1) * 0.35) * 26;
       for (let i = 0; i < Math.min(tall, head); i++) {
@@ -59,5 +59,5 @@ export function cable(canvas, from, to, count, { grow = 1, torn = 0 } = {}) {
     }
     x.stroke();
   }
-  return [(sx + ex) / 2, (sy + ey) / 2];
+  return [Math.min(Math.max(sx, ex) + 64, box.width - 56), (sy + ey) / 2]; // beside it, so you see it break
 }

@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PITCH = [1, 0.8], GLASS = [0.8, 0.6], CELL = [256, 192], RADIUS = 14;
-const PHOSPHOR = '#b9ffc9', FONT = '"Barlow Condensed", sans-serif';
+const FONT = '"Barlow Condensed", sans-serif';
 const random = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const show = (w) => (w === '<|endoftext|>' ? 'einde' : w.trim() || '↵');
 
