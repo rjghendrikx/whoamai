@@ -606,4 +606,4 @@ window.__app = {
     return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
   },
 };
-Object.assign(window.__app, { emp: looks.ship.emp, recover: looks.ship.recover, pose: looks.ship.pose });
+Object.assign(window.__app, { emp: looks.ship.emp, recover: looks.ship.recover, pose: looks.ship.pose, wall: looks.ship.wall });

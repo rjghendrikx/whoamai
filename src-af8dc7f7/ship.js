@@ -5,6 +5,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLOOR_Y } from './parts.js';
 import { word, percent } from './data.js';
+import { createScreens } from './screens.js';
 
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 const F = FLOOR_Y, HULL = { r: 9, y: 1.2, z: 0.8 }, LENGTH = 34, END = 16.5;
@@ -238,6 +239,8 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
   ember.position.set(4.42, 1.5, -5.9); g.add(ember);
   for (const m of g.children) m.raycast = () => {};
 
+  const far = createScreens({ letters, WAVE, cols, rows, noise, HULL }); g.add(far.group);
+
   // EMP ------------------------------------------------------------------------
   // A charge builds in the grating, one front of cold light runs the length of the hold, and behind it the picture goes out: lit surfaces at
   // once, lamps and screens a moment later. It is one pass over the finished picture, so the machine itself is not touched.
@@ -319,7 +322,7 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
   }
 
   const api = {
-    group: g, pass,
+    group: g, pass, wall: far.words,
     // main.js tells where to look and what the machine says: () => ({ camera, inside, said, run, answer, upto })
     watch(fn) { watch = fn; },
     tick(t, seen, dt) {
@@ -328,7 +331,8 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
       if (now) {
         if (now.inside && emp.phase !== 'idle') { const done = emp.done; reset(); done?.(); } // on the way in the ship is whole again
         const shown = now.said && now.run ? now : null, key = shown ? `${now.upto}|${now.answer}|${now.run.lens.join()}|${now.run.top.join()}` : '';
-        if (key !== drawn) { drawn = key; draw(shown); }
+        if (key !== drawn) { drawn = key; draw(shown); far.say(shown && (shown.upto ?? 11) === 11 ? shown.run : null, shown?.answer); }
+        far.tick(t, dt, 1 - 0.8 * seen);
         advance(dt, now.camera);
       }
       // Seen as code the room steps back, so the machine keeps its shape; warm light would read as the red of a ring there.
