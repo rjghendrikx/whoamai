@@ -33,7 +33,9 @@ function lights(values, title) {
 
 // The names under falling columns.
 const names = (g, answer, say, unit) => h('ul', { className: 'names' }, answer && !g.some((k) => k.w === answer) && h('li', { style: '--n:1', className: 'answer' }, word(answer), h('b', {}, say(answer))), g.map((k) => h('li', { style: `--n:${k.n}`, className: k.rest ? 'rest' : k.w === answer ? 'answer' : '' },
-  k.rest ? [t('all the rest', 'al het andere'), h('b', {}, `${k.n - (k.rest.includes(answer) ? 1 : 0)}${unit}`)] : (k.w === answer || k.n * 8 > Math.max(word(k.w).length, 5) * 6.4) && [word(k.w), h('b', {}, say(k.w))])));
+  k.rest ? [t('the rest', 'de rest'), h('b', {}, `${k.n - (k.rest.includes(answer) ? 1 : 0)}${unit}`)] : (k.w === answer || k.n * 8 > Math.max(word(k.w).length, 5) * 6.4) && [word(k.w), h('b', {}, say(k.w))])));
+// Small steps, so the columns move along with the thumb. Higher than this hardly any piece keeps three columns, and there is nothing left to read.
+const HEAT = { min: 0.2, max: 1.2, step: 0.01 };
 // The head of the cable: its scores before the division by 8, and what softmax makes of them.
 const [CB, CH] = [10, 0];
 const score = (deep, n) => (i, j) => deep.scores[((CB * 12 + CH) * n + i) * n + j] * 0.08;
@@ -48,8 +50,9 @@ const tiles = (d, list, chosen, pick, note) => h('div', { className: 'tiles', ro
 const five = (d) => [0, d.tokens.indexOf(' bend'), d.tokens.indexOf(' the'), d.tokens.indexOf(d.answer), d.tokens.indexOf(' truth')];
 const role = (name, what, className) => h('span', { className: `role ${className}` }, name, h('small', {}, what));
 
-// Draw one of the hundred columns.
-const luck = (d, all, drawn, act, idle) => h('div', { className: 'chance' }, h('p', {}, drawn === null ? idle : [t('Chance picked: ', 'Het lot koos: '), h('b', { className: all[drawn] === d.answer ? 'answer' : '' }, `${d.text.split(/[.:] /).at(-1)} ${word(all[drawn])}`), '.']), button(t('Draw one', 'Laat het lot kiezen'), () => act.draw()));
+// Draw one of the hundred columns; not one of a hidden word (HIDE in tools/export.py), which has no name.
+const chance = (all) => { let at; do at = Math.floor(Math.random() * 100); while (!all[at]); return at; };
+const luck = (d, all, drawn, act, idle) => h('div', { className: 'chance' }, h('p', {}, drawn === null ? idle : [t('Chance picked: ', 'Het lot koos: '), h('b', { className: all[drawn] === d.answer ? 'answer' : '' }, `${d.text.split(/[.:] /).at(-1)} ${word(all[drawn])}`), '.']), button(t('Draw one', 'Laat het lot kiezen'), () => act.draw(chance(all))));
 
 const SHEETS = {
   // One question held against one key: multiply pair by pair, add up.
@@ -89,6 +92,7 @@ const SHEETS = {
         h('button', { type: 'button', className: `parcel ${open ? 'open' : ''} ${empty ? 'hollow' : ''}`, disabled: open, onclick: () => { const now = [...opened, r]; act.open(now); if (now.length > 2) found(); }, 'aria-label': t(`Open the parcel of ${word(w)}`, `Open het pakketje van ${word(w)}`) }, !open ? t('open', 'open') : empty ? t('almost empty', 'bijna leeg') : x.sent.filter(([w], i) => x.sent.findIndex(([v]) => v.toLowerCase() === w.toLowerCase()) === i).slice(0, 3).map(([v]) => h('b', { className: v === d.answer ? 'answer' : '' }, word(v)))),
         h('div', { className: `ticks ${w === d.answer ? 'answer' : ''}` }, Array.from({ length: x.wires }, () => h('i', {}))), h('small', {}, t(`${x.wires} wires`, `${x.wires} draden`))]; })),
       h('div', { className: `arrives ${all ? 'told' : ''}` }, h('span', {}, t(`arrives at “${word(d.tokens.at(-1))}”`, `komt aan bij “${word(d.tokens.at(-1))}”`)), h('p', {}, all ? arrives.filter(([w], i) => arrives.findIndex(([v]) => v.toLowerCase() === w.toLowerCase()) === i).map(([w, v]) => h('b', { style: `--a:${v / arrives[0][1]}`, className: w === d.answer ? 'answer' : '' }, word(w))) : '…')),
+      all && h('p', { className: 'route' }, t('In short: ', 'In het kort: '), h('b', {}, 'query × key → softmax → × value'), t(', added up.', ', opgeteld.')),
     ];
   },
   // Where a key comes from: a row times a fixed table. Four of its 64 lines, six of its 768 columns (three on a phone); your browser does the whole sum.
@@ -105,12 +109,12 @@ const SHEETS = {
       box.replaceChildren(...[
         role(word(d.tokens[j]), t('goes in: 768 numbers', 'gaat erin: 768 getallen'), 'in'), cells(seen, Math.max(...seen.map(Math.abs)), 1, 'moves'), h('em', {}, '…'),
         five(d).map((i) => h('span', { className: `whose ${i === j ? 'now' : ''} ${i === noun ? 'answer' : ''}` }, word(d.tokens[i]), h('small', {}, 'key'))),
-        lines.map((l, r) => [r ? h('i', {}) : role(t('the table', 'de tabel'), t('always the same', 'altijd hetzelfde'), 'fixed'), cells(cols.map((col) => at(l, col)), 0.45, 2, `still ${deeper && r === line ? 'lit' : ''}`).map((el) => aim(el, r)), h('em', {}, '…'),
+        lines.map((l, r) => [r ? h('i', {}) : role(t('the table', 'de tabel'), t('always the same', 'altijd hetzelfde'), 'fixed'), cells(cols.map((col) => at(l, col)), 0.45, 2, `still ${r === line ? 'lit' : ''}`).map((el) => aim(el, r)), h('em', {}, '…'),
           five(d).map((i) => { const v = keys.get(i)?.[r];
-            return i === j ? aim(h(deeper ? 'button' : 'b', { ...(deeper && { type: 'button', 'aria-pressed': String(r === line) }), className: `num moves key ${v < 0 ? 'down' : ''}`, style: tint(v, 5) }, num(v)), r)
+            return i === j ? aim(h(deeper ? 'button' : 'b', { ...(deeper && { type: 'button', 'aria-pressed': String(r === line) }), className: `num moves key ${r === line ? 'lit' : ''} ${v < 0 ? 'down' : ''}`, style: tint(v, 5) }, num(v)), r)
               : h('b', { className: `num key kept ${v == null ? 'empty' : v < 0 ? 'down' : ''}`, onclick: () => send(i), ...(v != null && { style: tint(v, 5) }) }, v == null ? '' : num(v)); })]),
       ].flat(3));
-      if (deeper) say.replaceChildren(t('This line: ', 'Deze regel: '), parts.map((v, i) => `${i ? (v < 0 ? ' − ' : ' + ') : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}`).join(''), t(` … and ${768 - cols.length} more, plus a fixed number (${signed(other, 2)}) = `, ` … en nog ${768 - cols.length}, plus een vast getal (${signed(other, 2)}) = `), h('b', {}, num(out[line])));
+      say.replaceChildren(t('Marked line × what goes in: ', 'Gemarkeerde regel × wat erin gaat: '), parts.map((v, i) => `${i ? (v < 0 ? ' − ' : ' + ') : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}`).join(''), t(` + the other ${768 - cols.length} (${signed(other - base[o], 2)}) + a fixed number (${signed(base[o], 2)}) = `, ` + de andere ${768 - cols.length} (${signed(other - base[o], 2)}) + een vast getal (${signed(base[o], 2)}) = `), h('b', {}, num(out[line])));
     }).catch(() => box.replaceChildren(h('p', {}, t('The table could not be fetched.', 'De tabel kon niet worden opgehaald.'))));
     const say = h('p', { className: 'sumline' }), aim = (el, r) => { if (deeper) { el.onclick = () => act.line(r); el.onmouseenter = () => r !== line && act.line(r); } return el; };
     const send = (i) => { const all = [...new Set([...been, i])]; act.pick(i, { tried: all }); if (all.length > 2) found(); };
@@ -130,14 +134,14 @@ const SHEETS = {
     if (cut) deep = deep.cut;
     const g = groups(deep.columns), all = g.flatMap((k) => k.rest ?? Array(k.n).fill(k.w)), odds = Object.fromEntries(deep.logits.map(([w, v]) => [w, Math.exp(v - deep.logsum)])), canvas = h('canvas', { className: 'fall', role: 'img', 'aria-label': deep.logits.slice(0, 5).map(([w]) => `${word(w)} ${percent(odds[w])}`).join(', ') });
     fall(canvas, deep.columns, d.answer, { born: since, lit: drawn });
-    return [canvas, names(g, d.answer, (w) => percent(odds[w]), '%'), luck(d, all, drawn, act, t('Like the wall of screens, but sorted: one column is 1%.', 'Zoals de schermenwand, maar gesorteerd: één kolom is 1%.'))];
+    return [canvas, names(g, d.answer, (w) => percent(odds[w]), '%'), luck(d, all, drawn, act, t('The odds for the next word: one column is 1%.', 'De kansen voor het volgende woord: één kolom is 1%.'))];
   },
-  // The same columns with the knob of the first wall.
+  // The same columns with the temperature, the knob of the first wall.
   exit(d, deep, { drawn = null, since, heat = 1, found, after = null }, act) {
-    const pull = (all) => () => { const at = Math.floor(Math.random() * 100), w = all[at]; act.draw(at); found?.(); act.further(w); };
+    const pull = (all) => (at) => { const w = all[at]; act.draw(at); found?.(); act.further(w); };
     if (after) { // the drawn piece is in the sentence; these are the odds behind it
       const run = after.run, g = groups(run.columns), odds = Object.fromEntries(run.top), canvas = h('canvas', { className: 'fall', role: 'img', 'aria-label': run.top.slice(0, 5).map(([w, p]) => `${word(w)} ${percent(p)}`).join(', ') }); fall(canvas, run.columns, null, { born: since });
-      return [canvas, names(g, null, (w) => (odds[w] ? percent(odds[w]) : ''), '%'), h('div', { className: 'chance' }, h('p', {}, t('Chance picked ', 'Het lot koos '), h('b', { className: 'answer' }, word(after.piece)), t('. Now the odds for the piece after it.', '. Nu de kansen voor het stukje erna.')), button(t('Take it back', 'Haal het weer weg'), act.again))];
+      return [canvas, names(g, null, (w) => (odds[w] ? percent(odds[w]) : ''), '%'), h('div', { className: 'chance' }, h('p', {}, t('Chance picked ', 'Het lot koos '), h('b', { className: 'answer' }, word(after.piece)), t('. Now the odds for the piece after it.', '. Nu de kansen voor het stukje erna.')), button(t('Take it back', 'Haal het weg'), act.again))];
     }
     const best = deep.logits[0][1], share = (behind) => Math.exp(-behind / heat), list = deep.logits.map(([w, v]) => [w, share(best - v)]), others = deep.others.reduce((s, n, i) => s + n * share((i + 0.5) / 20), 0);
     const sum = list.reduce((s, [, v]) => s + v, others), known = new Set(list.map(([w]) => w)), spare = deep.columns.filter((w) => !known.has(w)), count = [...list.map(([w, v]) => [w, v / sum * 100]), [null, others / sum * 100]].map(([w, v]) => [w, Math.floor(v), v % 1]);
@@ -145,16 +149,16 @@ const SHEETS = {
     const columns = count.flatMap(([w, c]) => Array.from({ length: c }, (_, i) => w ?? spare[i % spare.length])), g = groups(columns), all = g.flatMap((k) => k.rest ?? Array(k.n).fill(k.w)), odds = Object.fromEntries(list.map(([w, v]) => [w, v / sum]));
     const canvas = h('canvas', { className: 'fall', role: 'img', 'aria-label': list.slice(0, 5).map(([w]) => `${word(w)} ${percent(odds[w])}`).join(', ') }); fall(canvas, columns, d.answer, { born: since, lit: drawn });
     return [canvas, names(g, d.answer, (w) => percent(odds[w]), '%'),
-      h('label', { className: 'heat' }, t('Careful', 'Voorzichtig'), h('input', { type: 'range', min: 0.2, max: 2, step: 0.1, value: heat, 'aria-label': t('Temperature', 'Temperatuur'), oninput: (ev) => act.heat(+ev.target.value) }), t('Wild', 'Wild')),
-      luck(d, all, drawn, { draw: pull(all) }, '')];
+      h('label', { className: 'heat' }, h('span', { className: 'name' }, t('Temperature', 'Temperatuur'), ' ', h('output', {}, num(heat, 2))), h('span', { className: 'end' }, t('Careful', 'Voorzichtig')), h('input', { type: 'range', ...HEAT, value: heat, 'aria-label': t('Temperature', 'Temperatuur'), oninput: (ev) => act.heat(+ev.target.value) }), h('span', { className: 'end' }, t('Wild', 'Wild'))),
+      luck(d, all, drawn, { draw: pull(all) }, t('One column is 1%.', 'Eén kolom is 1%.'))];
   },
   // A piece of text becomes 768 numbers, plus 768 for its place.
   pieces(d, deep, { from }, act) {
     const at = (list, i) => list.subarray(i * 768, i * 768 + 768), a = at(deep.embed, from), b = at(deep.place, from);
     return [
-      h('div', { className: 'row pieces' }, d.tokens.map((t, i) => h('button', { type: 'button', 'aria-pressed': String(i === from), onclick: () => act.from(i) }, word(t), h('small', {}, `nr. ${deep.ids[i]}`)))),
-      h('div', { className: 'sum' }, lights(a, `wat “${word(d.tokens[from])}” is`), '+', lights(b, t(`place ${from + 1} in the text`, `plek ${from + 1} in de tekst`)), '=', lights(a.map((v, i) => Math.max(-127, Math.min(127, v + b[i]))), t('start of the stream', 'begin van de stroom'))),
-      h('p', {}, t(`Every piece has a fixed number in a list of 50,257, and with that number comes a row of 768 learned numbers. ${d.neighbours[from].length ? `Close to “${word(d.tokens[from])}”: ${d.neighbours[from].join(', ')}.` : ''}`, `Elk stukje heeft een vast nummer in een lijst van 50.257, en bij dat nummer hoort een rij van 768 geleerde getallen. ${d.neighbours[from].length ? `Dichtbij “${word(d.tokens[from])}” liggen: ${d.neighbours[from].join(', ')}.` : ''}`)),
+      h('div', { className: 'row pieces' }, d.tokens.map((w, i) => h('button', { type: 'button', 'aria-pressed': String(i === from), onclick: () => act.from(i) }, word(w), h('small', {}, `${t('no.', 'nr.')} ${deep.ids[i]}`)))),
+      h('div', { className: 'sum' }, lights(a, t(`what “${word(d.tokens[from])}” is`, `wat “${word(d.tokens[from])}” is`)), '+', lights(b, t(`place ${from + 1} in the text`, `plek ${from + 1} in de tekst`)), '=', lights(a.map((v, i) => Math.max(-127, Math.min(127, v + b[i]))), t('start of the stream', 'begin van de stroom'))),
+      h('p', {}, t(`Every piece has a fixed number in a list of 50,257, and with that number comes a row of 768 learned numbers. ${d.neighbours[from].length ? `Close to “${word(d.tokens[from])}”: ${d.neighbours[from].join(', ')}.` : ''}`, `Elk stukje heeft een vast nummer in een lijst van 50.257, en bij dat nummer hoort een rij van 768 geleerde getallen. ${d.neighbours[from].length ? `Dicht bij “${word(d.tokens[from])}” liggen: ${d.neighbours[from].join(', ')}.` : ''}`)),
     ];
   },
   // One prediction as a sum of what every part wrote.
@@ -172,11 +176,11 @@ const SHEETS = {
   attend(d, deep, { focus, head, from, step = 0 }, act) {
     const b = +focus.slice(1), n = d.tokens.length, raw = (to) => deep.scores[((b * 12 + head) * n + from) * n + to] / 100, w = d.look(b, head, from), last = from === n - 1, wrote = deep.heads[b * 12 + head];
     const SAY = [
-      t(`“${word(d.tokens[from])}” asks a question of 64 numbers, the query. Every piece has a key of 64 numbers. Multiply them pair by pair and add up: the better they fit, the higher the score.`, `“${word(d.tokens[from])}” stelt een vraag van 64 getallen. Elk stukje heeft een sleutel van 64 getallen. Vermenigvuldig ze paarsgewijs en tel op: hoe beter ze passen, hoe hoger de score.`),
+      t(`“${word(d.tokens[from])}” asks a question of 64 numbers, the query. Every piece has a key of 64 numbers. Multiply them pair by pair and add up: the better they fit, the higher the score.`, `“${word(d.tokens[from])}” stelt een vraag van 64 getallen, de query. Elk stukje heeft een key van 64 getallen. Vermenigvuldig ze paarsgewijs en tel op: hoe beter ze passen, hoe hoger de score.`),
       t('Divide by 8, the square root of 64. Without this step the scores get so large that almost all attention lands on one piece.', 'Deel door 8, de wortel van 64. Zonder die stap worden de scores zo groot dat bijna alle aandacht op één stukje valt.'),
       last ? t('What comes later does not count. This is the last piece, so nothing is dropped here. Choose an earlier piece and you see the future shut.', 'Wat later komt, telt niet mee. Dit is het laatste stukje, dus hier valt niets af. Kies een eerder stukje en je ziet de toekomst dichtgaan.') : t('What comes later does not count: those scores become minus infinity. That way the model cannot peek.', 'Wat later komt, telt niet mee: die scores worden min oneindig. Zo kan het model niet spieken.'),
       t('Softmax turns them into shares that add up to 100%. A few points of difference in score become a big difference in attention.', 'Softmax maakt er aandelen van die samen 100% zijn. Een paar punten verschil in score wordt een groot verschil in aandacht.'),
-      last ? t('Every piece delivers a value of 64 numbers, weighted by that share. Their sum, translated to 768 numbers, is added to the stream. Compare that with the word list, and this head pushes like this:', 'Elk stukje levert een waarde van 64 getallen, gewogen met dat aandeel. Hun som, vertaald naar 768 getallen, komt bij de stroom. Vergelijk je dat met de woordenlijst, dan duwt deze kop zo:') : t('Every piece delivers a value, weighted by its share. The sum is added to the stream. Choose the last piece to see which words it pushes up.', 'Elk stukje levert een waarde, gewogen met zijn aandeel. De som komt bij de stroom. Kies het laatste stukje om te zien welke woorden dat omhoog duwt.'),
+      last ? t('Every piece delivers a value of 64 numbers, weighted by that share. Their sum, translated to 768 numbers, is added to the stream. Compare that with the word list, and this head pushes like this:', 'Elk stukje levert een value van 64 getallen, gewogen met dat aandeel. Hun som, vertaald naar 768 getallen, komt bij de stroom. Vergelijk je dat met de woordenlijst, dan duwt deze kop zo:') : t('Every piece delivers a value, weighted by its share. The sum is added to the stream. Choose the last piece to see which words it pushes up.', 'Elk stukje levert een value, gewogen met zijn aandeel. De som komt bij de stroom. Kies het laatste stukje om te zien welke woorden die omhoogduwt.'),
     ];
     const cell = (to) => {
       const later = to > from;
@@ -199,7 +203,7 @@ const SHEETS = {
       h('div', { className: 'flow3' }, h('span', {}, h('b', {}, '768'), t('numbers in', 'getallen erin')), h('span', {}, h('b', {}, '3072'), t('neurons measure', 'neuronen meten')), h('span', {}, h('b', {}, `${d.active[b]}`), t('switch on', 'gaan aan')), h('span', {}, h('b', {}, '768'), t('numbers added', 'getallen erbij'))),
       h('table', {}, h('thead', {}, h('tr', {}, ['Neuron', t('How strongly on', 'Hoe hard aan'), t('Pushes up', 'Duwt omhoog'), t('Pushes down', 'Duwt omlaag')].map((t) => h('th', {}, t)))), h('tbody', {}, list.slice(0, 4).map((x) => h('tr', {},
         h('td', {}, x.id), h('td', {}, h('i', { style: `--v:${x.act / top}` }), num(x.act)), h('td', {}, x.up.slice(0, 3).map(([w]) => word(w)).join(', ')), h('td', {}, x.down.slice(0, 3).map(([w]) => word(w)).join(', ')))))),
-      h('p', {}, t('Every neuron measures whether a pattern is in the stream. The harder it switches on, the more strongly it adds its own fixed row of 768 numbers. Often we cannot read that row: one neuron usually does several things at once.', 'Elk neuron meet of een patroon in de stroom zit. Hoe harder het aan gaat, hoe sterker het zijn eigen vaste rij van 768 getallen erbij schrijft. Vaak is die rij voor ons niet te lezen: één neuron doet meestal meer dingen door elkaar.')),
+      h('p', {}, t('Every neuron measures whether a pattern is in the stream. The harder it switches on, the more strongly it adds its own fixed row of 768 numbers. Often we cannot read that row: one neuron usually does several things at once.', 'Elk neuron meet of een patroon in de stroom zit. Hoe harder het aangaat, hoe sterker het zijn eigen vaste rij van 768 getallen erbij schrijft. Vaak is die rij voor ons niet te lezen: één neuron doet meestal meer dingen door elkaar.')),
     ];
   },
   // From the end of the stream to odds. The slider is the same knob as on the first wall.
@@ -209,9 +213,9 @@ const SHEETS = {
     const sum = deep.logits.reduce((s, [, v]) => s + share(best - v), 0) + deep.others.reduce((s, n, i) => s + n * share((i + 0.5) / 20), 0);
     const e = list.map(([, v]) => share(best - v));
     return [
-      h('table', { className: 'exit' }, h('thead', {}, h('tr', {}, [t('Piece', 'Stukje'), 'Score', t('Behind no. 1', 'Achter op nr. 1'), t(`e to the power (difference ÷ ${num(heat)})`, `e tot de macht (verschil ÷ ${num(heat)})`), t('Share', 'Aandeel')].map((t) => h('th', {}, t)))), h('tbody', {}, list.map(([w, v], i) => h('tr', { className: w === d.answer ? 'answer' : '' },
+      h('table', { className: 'exit' }, h('thead', {}, h('tr', {}, [t('Piece', 'Stukje'), 'Score', t('Behind no. 1', 'Achter op nr. 1'), t(`e to the power (difference ÷ ${num(heat, 2)})`, `e tot de macht (verschil ÷ ${num(heat, 2)})`), t('Share', 'Aandeel')].map((t) => h('th', {}, t)))), h('tbody', {}, list.map(([w, v], i) => h('tr', { className: w === d.answer ? 'answer' : '' },
         h('td', {}, word(w)), h('td', {}, num(v)), h('td', {}, num(v - best)), h('td', {}, num(e[i], 3)), h('td', {}, h('i', { style: `--v:${e[i] / sum}` }), percent(e[i] / sum)))))),
-      h('label', { className: 'slider' }, h('span', {}, t('Temperature', 'Temperatuur')), h('output', {}, num(heat)), h('input', { type: 'range', min: 0.2, max: 2, step: 0.1, value: heat, oninput: (ev) => act.heat(+ev.target.value) })),
+      h('label', { className: 'slider' }, h('span', {}, t('Temperature', 'Temperatuur')), h('output', {}, num(heat, 2)), h('input', { type: 'range', ...HEAT, value: heat, oninput: (ev) => act.heat(+ev.target.value) })),
       h('p', {}, t('The score is the scaled stream times that piece’s row in the word list. It is the same list as at the entrance. The share is the value before it, divided by the sum over all 50,257.', 'De score is de geschaalde stroom keer de rij van dat stukje uit de woordenlijst. Het is dezelfde lijst als bij de ingang. Het aandeel is de waarde ervoor, gedeeld door de som van alle 50.257.')),
     ];
   },
@@ -252,7 +256,7 @@ export function createSheet({ state, set, inspect }) {
   const act = {
     from: (i) => set({ from: i }), inspect, point: (id) => set({ hint: id && /^[am]\d/.test(id) ? id : null }),
     pick: (i, more) => change({ pick: i, ...more }), open: (opened) => change({ opened }), line: (line) => change({ line }),
-    draw: (at = Math.floor(Math.random() * 100)) => change({ drawn: at }),
+    draw: (at) => change({ drawn: at }),
     // The drawn piece joins the sentence, the machine runs, and the columns become the odds for the piece after it.
     further: async (piece) => {
       const mine = ++playing, [run] = await Promise.all([loadNext(held.name).then((all) => all[piece]).catch(() => null), new Promise((r) => setTimeout(r, 1300))]);

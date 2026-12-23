@@ -21,7 +21,7 @@ export function fall(canvas, columns, answer, { born = performance.now(), lit = 
     requestAnimationFrame(frame);
     if (!canvas.clientWidth || t - last < 33) return;
     last = t;
-    const total = canvas.clientWidth, narrow = total < 560, tall = narrow ? rows - 3 : rows, per = narrow ? 50 : 100, W = (total - (narrow ? 0 : GAP * (g.length - 1))) / per;
+    const total = canvas.clientWidth, narrow = total < 560, tall = narrow ? rows - (innerHeight <= 752 ? 4 : 3) : rows, per = narrow ? 50 : 100, W = (total - (narrow ? 0 : GAP * (g.length - 1))) / per;
     const S = Math.min(W * 1.75, 19), H = S * 1.12, deck = tall * H + 12, high = deck * (100 / per), r = Math.min(2, devicePixelRatio), x = canvas.getContext('2d');
     if (canvas.width !== Math.round(total * r) || canvas.height !== Math.round(high * r)) { canvas.width = Math.round(total * r); canvas.height = Math.round(high * r); canvas.style.height = `${high}px`; }
     x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, total, high); x.textAlign = 'center'; x.fontStretch = 'extra-condensed';

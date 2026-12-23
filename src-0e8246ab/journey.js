@@ -56,7 +56,7 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
     buttons(button(t('Let chance decide', 'Laat het lot kiezen'), chance, true), knob, path.length > 0 && button(t('Open the machine', 'Open de machine'), () => { through = true; back(); }));
   }
   function warm(k) {
-    heat = k; const old = [...here.words]; hangWords(here, 0); const kinds = new Set(here.words).size;
+    heat = k; const old = [...here.words]; hangWords(here, 0); const kinds = new Set(here.words.filter((w) => w !== null)).size;
     here.words.forEach((w, i) => { if (w !== old[i]) here.power[i] = 0.25; }); here.power_(() => true, () => 0); here.light(null);
     note.textContent = t(`Temperature ${number(HEATS[k])}: ${kinds} different pieces on 200 screens. ${k < 3 ? 'Careful: the favourites take over the wall.' : k > 3 ? 'Wild: unlikely pieces get a screen too.' : 'These are the odds as the model computes them.'}`, `Temperatuur ${number(HEATS[k])}: ${kinds} verschillende stukjes op 200 schermen. ${k < 3 ? 'Voorzichtig: de favorieten nemen de wand over.' : k > 3 ? 'Wild: ook onwaarschijnlijke stukjes krijgen een scherm.' : 'Dit zijn de kansen zoals het model ze berekent.'}`);
   }
@@ -118,7 +118,7 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
   function desk() {
     mode = 'desk'; here = room; room.write(text(), told);
     if (told) {
-      tell(path.length ? t('Nobody had thought of this sentence before. At every step the model only gave odds. Where do they come from? We open the machine on one sentence: the spoon.', 'Niemand had deze zin eerder bedacht. Het model gaf bij elke stap alleen kansen. Waar komen die vandaan? We openen de machine bij één zin: de lepel.') : t('At every step the model only gives odds. But where do those odds come from?', 'Het model geeft bij elke stap alleen kansen. Maar waar komen die kansen vandaan?'));
+      tell(path.length ? t('Nobody wrote this sentence out beforehand. At every step the model only gave odds. Where do they come from? We open the machine on one sentence: the spoon.', 'Niemand schreef deze zin van tevoren op. Het model gaf bij elke stap alleen kansen. Waar komen die vandaan? We openen de machine bij één zin: de lepel.') : t('At every step the model only gives odds. But where do those odds come from?', 'Het model geeft bij elke stap alleen kansen. Maar waar komen die kansen vandaan?'));
       if (through) { through = false; buttons(); move = { t: 0, seconds: 2.4, run(t) { room.wake(t * 2); }, end: leave }; return; } // while you read the question, the other screen wakes
       buttons(button(t('Open the machine', 'Open de machine'), leave, true), button(t('Another story', 'Nog een verhaal'), () => { told = false; path = []; typed = 0; start(); }));
     }
@@ -135,7 +135,7 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
   function start(again) {
     active = true; box.hidden = false; room.wake(0);
     if (again && told) { here = room; next = move = null; room.stand(); room.material.uniforms.through.value = 0; return desk(); } // back from the machine: your story is still there
-    told = false; path = []; doors = []; here = room; next = null; move = null; mode = 'type'; typed = 0;
+    told = false; path = []; doors = []; here = room; next = null; move = null; mode = 'type'; typed = 0; room.knocked = false;
     room.stand(); room.material.uniforms.through.value = 0; note.textContent = ''; tale.replaceChildren(); const look = button(t('Look into the screen', 'Kijk in het scherm'), enter, true); look.style.visibility = 'hidden'; buttons(look, skip()); // Skip keeps its place
   }
 
@@ -169,11 +169,12 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
   function frame(dt, now) {
     time = now;
     if (mode === 'type' && !move) { // the sentence types itself, not quite evenly
-      typed += dt * (reduced.matches ? 999 : 15 + 9 * Math.sin(typed * 1.7));
+      typed += dt * (reduced.matches ? 999 : 19 + 11 * Math.sin(typed * 1.7));
       const command = '> whoamai', asked = Math.max(0, typed - 10);
       if (!reduced.matches && asked < command.length + 16) { room.write(command.slice(0, Math.floor(asked)), Math.sin(now * 7) > -0.3); return here; } // first the question, then the model's sentence
       const n = Math.floor(asked - command.length - 16);
       if (n >= data.text.length) { mode = 'desk'; buttons(button(t('Look into the screen', 'Kijk in het scherm'), enter, true), skip()); note.textContent = t('GPT-2, a real language model, finishes this sentence. What comes next?', 'GPT-2, een echt taalmodel, maakt deze zin af. Het leerde vooral Engels, dus de zin blijft Engels. Wat komt er?'); }
+      room.knocked = n > data.text.indexOf('Knock'); // somebody stands behind the door
       room.write(data.text.slice(0, n), Math.sin(now * 7) > -0.3);
     } else if (mode === 'desk' && here === room) room.write(text(), Math.sin(now * 7) > -0.3);
     if (luck && (luck.wait -= dt) <= 0) {

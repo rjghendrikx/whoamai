@@ -155,7 +155,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   function elsewhere() {
     const run = shown(), out = Object.keys(state.out);
     return run && out.length === 1 && 'am'.includes(out[0][0]) && !state.sentence && run.top[0][0] !== prompt().answer
-      ? p(t('Try another sentence: it stays out.', 'Probeer een andere zin: hij blijft eruit.'), 'quiet') : '';
+      ? p(t('Try another sentence: the ring stays out.', 'Probeer een andere zin: de ring blijft eruit.'), 'quiet') : '';
   }
   const LIVE = {
     scrub: () => slider(t('Light in block', 'Licht in blok'), state.upto ?? 11, (e) => set({ upto: +e.target.value }), 11, `${(state.upto ?? 11) + 1}`),

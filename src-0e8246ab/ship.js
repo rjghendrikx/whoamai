@@ -15,6 +15,12 @@ const place = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(n
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d, Math.ceil(w / 1.5)); // long things bend
 const tube = (r, h, seg = 12) => new THREE.CylinderGeometry(r, r, h, seg, Math.ceil(h / 1.5));
 
+// A bicycle saddle, its nose towards +x: broad and a little raised at the back, narrow in front.
+function saddle() {
+  const g = new THREE.SphereGeometry(1, 20, 12), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), back = THREE.MathUtils.smoothstep(-x, -0.35, 0.75); p.setXYZ(i, 0.27 * x, 0.05 * p.getY(i) + 0.03 * back, (0.045 + 0.1 * back) * p.getZ(i)); }
+  g.computeVertexNormals(); return g;
+}
 // Geometry per material, each piece with its own paint, merged into one mesh.
 class Batch {
   parts = [];
@@ -140,15 +146,16 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
   paint.add(box(2 * END, 0.012, 0.09), '#8f9a98', place(0, F + 0.008, 4.3));
   for (let x = 15; x < END; x += 2.6) { iron.add(box(1.3, 0.1, 0.24), IRON, place(x, 2.6, -5.9)); lights.add(box(1.1, 0.05, 0.14), new THREE.Color('#bfe0ff').multiplyScalar(1.3), place(x, 2.53, -5.9)); }
   for (let x = 13.5; x < END; x += 4.6) paint.add(tube(0.62, 3.6, 28).rotateZ(Math.PI / 2), '#1f4f80', place(x + 1.8, -0.9, -4.9)).add(box(0.5, 0.9, 0.7), '#5d4d1c', place(x + 1.8, F + 0.75, -4.9)) && iron.add(tube(0.5, 1, 24).rotateZ(Math.PI / 2), '#8a9296', place(x + 4.1, -0.9, -4.9));
-  { // Whoever works in that tunnel goes by bicycle. This one stands where its rider left it.
-    const on = (x, y, z, ...turn) => place(4.2, F, 3.3, 0, 0.1).multiply(place(x, y, z, ...turn)), BLUE = '#2f6ea8', DARK_ = '#0c0e10', w = 0.56;
-    const bar = (a, b, r = 0.035, color = BLUE) => { const p = new THREE.Vector3(...a, 0), q = new THREE.Vector3(...b, 0), d = q.clone().sub(p); paint.add(new THREE.CylinderGeometry(r, r, d.length(), 8), color, on((p.x + q.x) / 2, (p.y + q.y) / 2, 0, 0, 0, Math.atan2(-d.x, d.y))); };
+  { // Whoever works in that tunnel goes by bicycle. The operator left it beside the desk, half behind the machine, with the lamp on.
+    const on = (x, y, z, ...turn) => place(0.25, F + 1.25, -5.5, -0.12, -0.1).multiply(place(x, y, z, ...turn)), FRAME = '#2b3a40', METAL = '#5b6163', DARK_ = '#0c0e10', w = 0.56;
+    const bar = (a, b, r = 0.035, color = FRAME) => { const p = new THREE.Vector3(...a, 0), q = new THREE.Vector3(...b, 0), d = q.clone().sub(p); paint.add(new THREE.CylinderGeometry(r, r, d.length(), 8), color, on((p.x + q.x) / 2, (p.y + q.y) / 2, 0, 0, 0, Math.atan2(-d.x, d.y))); };
     const rear = [-0.9, w], front = [0.92, w], pedal = [-0.12, 0.5], seat = [-0.42, 1.35], head = [0.62, 1.38];
-    for (const [x, y] of [rear, front]) { rubber.add(new THREE.TorusGeometry(w - 0.03, 0.035, 8, 32), DARK_, on(x, y, 0)); iron.add(new THREE.TorusGeometry(w - 0.08, 0.018, 6, 32), '#8a9296', on(x, y, 0)).add(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 10).rotateX(Math.PI / 2), '#8a9296', on(x, y, 0));
-      for (let k = 0; k < 8; k++) iron.add(box(2 * (w - 0.08), 0.008, 0.008), '#6b7376', on(x, y, 0, 0, 0, k * Math.PI / 8)); }
+    for (const [x, y] of [rear, front]) { rubber.add(new THREE.TorusGeometry(w - 0.03, 0.035, 8, 32), DARK_, on(x, y, 0)); iron.add(new THREE.TorusGeometry(w - 0.08, 0.018, 6, 32), METAL, on(x, y, 0)).add(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 10).rotateX(Math.PI / 2), METAL, on(x, y, 0));
+      for (let k = 0; k < 8; k++) iron.add(box(2 * (w - 0.08), 0.008, 0.008), '#2c3133', on(x, y, 0, 0, 0, k * Math.PI / 8)); }
     bar(rear, pedal); bar(rear, seat, 0.025); bar(pedal, seat); bar(pedal, head); bar(seat, head); bar([0.56, 1.62], front, 0.03); bar(seat, [-0.48, 1.55], 0.025, DARK_); bar(pedal, [0.06, 0.3], 0.02, DARK_); bar([-0.3, 0.45], [-0.5, 0.02], 0.02, DARK_);
-    paint.add(box(0.42, 0.07, 0.2), DARK_, on(-0.5, 1.6, 0)); iron.add(new THREE.TorusGeometry(0.15, 0.025, 6, 20), '#8a9296', on(pedal[0], pedal[1], 0.06)); paint.add(tube(0.028, 0.8, 8).rotateX(Math.PI / 2), DARK_, on(0.52, 1.66, 0));
-    paint.add(box(0.5, 0.32, 0.42), '#3a4144', on(0.98, 1.36, 0)); lights.add(new THREE.SphereGeometry(0.035, 8, 6), new THREE.Color('#ff3a22'), on(-1.12, 1.0, 0));
+    paint.add(saddle(), DARK_, on(-0.5, 1.6, 0)); iron.add(new THREE.TorusGeometry(0.15, 0.025, 6, 20), METAL, on(pedal[0], pedal[1], 0.06)); paint.add(tube(0.028, 0.8, 8).rotateX(Math.PI / 2), DARK_, on(0.52, 1.66, 0));
+    lights.add(new THREE.SphereGeometry(0.035, 8, 6), new THREE.Color('#ff3a22'), on(-1.12, 1.0, 0));
+    iron.add(new THREE.CylinderGeometry(0.1, 0.06, 0.16, 14).rotateZ(-Math.PI / 2), '#2d2a22', on(0.78, 1.3, 0)); lights.add(new THREE.SphereGeometry(0.075, 12, 8), new THREE.Color('#ffc588').multiplyScalar(0.9), on(0.87, 1.3, 0));
   }
   // A hoist on its beam at the right: it took the shell off the machine.
   iron.add(box(0.22, 0.3, 5), IRON, place(8.6, 4.7, -5.2)).add(box(0.5, 0.36, 0.6), '#5d4d1c', place(8.6, 4.4, -3.6)).add(tube(0.025, 2.6, 6), IRON, place(8.6, 2.95, -3.6))
@@ -158,6 +165,7 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
   // It stands on a platform of its own, so the operator looks out over the machine.
   const UP = F + 1.25, station = place(-3.7, UP, -5.3, 0, -0.22), at = (...a) => station.clone().multiply(place(...a));
   iron.add(box(4.6, 0.12, 3.6), '#22282a', at(0, -0.06, 0.15)).add(box(4.6, 0.05, 0.06), '#5d4d1c', at(0, -0.03, 1.97));
+  iron.add(box(3.7, 0.12, 1.5), '#22282a', place(0.1, UP - 0.06, -5.5)); // room for the bicycle
   for (const x of [-2.1, 2.1]) for (const z of [-1.5, 1.8]) iron.add(box(0.12, 1.25, 0.12), IRON, at(x, -0.72, z));
   for (let i = 0; i < 4; i++) iron.add(box(0.36, 0.05, 1.1), '#22282a', at(-2.5 - i * 0.36, -0.3 - i * 0.3, 1.2));
   const SEAT = '#2a1612';

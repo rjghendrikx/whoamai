@@ -21,7 +21,7 @@ const label = (x, text, px, py, wide, size, colour = SOFT, weight = 400) => { x.
 // Every piece asks every piece. `score(from, to)` is the sum of 64 products, `share` what softmax makes of it; `full` or only the last row; `at` is the cell you point at.
 export function grid(canvas, tokens, score, share, { full, shares, at, born = performance.now(), point }) {
   const n = tokens.length; let geo = null, spot = at;
-  stage(canvas, (w) => (w < 480 ? 200 : 300), (x, w, h, t) => {
+  stage(canvas, (w) => (w < 480 ? (innerHeight <= 752 ? 148 : 170) : 300), (x, w, h, t) => {
     // Only the words that matter here have a name: who asks, who answers, the first word and the thing.
     const left = w < 480 ? 54 : 78, top = 16, c = (w - left) / n, r = (h - top) / n, past = calm.matches ? 99 : (t - born) / 1000; geo = { left, top, c, r };
     const named = [...new Set([spot[0], 0, at[1], n - 1])].filter((i, k, all) => !k || all.slice(0, k).every((o) => Math.abs(o - i) * r > 11)), over = [...new Set([spot[1], at[1], 0])].filter((i, k, all) => !k || all.slice(0, k).every((o) => Math.abs(o - i) * c > 52));

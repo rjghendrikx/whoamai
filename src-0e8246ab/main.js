@@ -467,7 +467,7 @@ canvas.addEventListener('pointermove', (ev) => {
   // A name at the pointer, and what you can do with the thing.
   const text = light ? t('Drag the light', 'Sleep het licht') : !hovered ? '' : card.waits() ? '' : found.object === hovered.pods && state.focus === hovered.id ? t(`Head ${found.instanceId + 1}: click to choose`, `Kop ${found.instanceId + 1}: klik om te kiezen`)
     : found.object === hovered.nodes && state.focus === hovered.id ? t('Click to look from here', 'Klik om vanaf hier te kijken')
-      : `${nameOf(hovered.id)}: ${card.faulty() && hovered.removable ? 'klik als je hem verdenkt' : hovered.removable ? 'trek omhoog, of klik' : 'klik'}`;
+      : `${nameOf(hovered.id)}: ${card.faulty() && hovered.removable ? t('click if you suspect it', 'klik als je hem verdenkt') : hovered.removable ? t('pull up, or click', 'trek omhoog, of klik') : t('click', 'klik')}`;
   tag.hidden = !text; tag.textContent = text;
   tag.style.transform = `translate(${Math.min(ev.clientX + 16, innerWidth - 250)}px, ${ev.clientY + 18}px)`;
 }, true);
