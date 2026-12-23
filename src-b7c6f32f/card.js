@@ -22,7 +22,7 @@ const ABOUT = {
 const capital = (s) => s.replace(/^./, (c) => c.toUpperCase());
 export const nameOf = (id) => ABOUT[id]?.[0] ?? capital(partName(id));
 
-export function createCard({ state, set, shown, enter, sheet, cheer }) {
+export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   let sliding = false, reading = 0;
   const element = document.getElementById('card');
   let stop = 0, view = 'tour', part = null; // view: 'tour' or 'part'
@@ -30,6 +30,15 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
   const here = () => STOPS[stop], prompt = () => state.sentence ?? PROMPTS[state.prompt];
 
   // What happened at a stop stays: going back shows it with its sentence. A stop with a cable is about the sentence, so the machine behind it is not clickable.
+  // In the dark after the pulse one line stays, until you click or for four seconds.
+  async function ending() {
+    const line = document.getElementById('last'), wait = (ms) => new Promise((go) => setTimeout(go, ms)), pulse = finale();
+    while (document.documentElement.dataset.emp && document.documentElement.dataset.emp !== 'dark') await wait(60);
+    line.hidden = false; line.textContent = t('It looks back at your words, gives odds for the next piece, and draws one. And then again.', 'Het kijkt terug naar jouw woorden, geeft kansen voor het volgende stukje, en trekt er één. En dan opnieuw.');
+    await Promise.all([pulse, Promise.race([wait(4500), new Promise((go) => { addEventListener('pointerdown', go, { once: true }); addEventListener('keydown', go, { once: true }); })])]);
+    line.hidden = true;
+  }
+  let leaving = false; // the pulse at the end: everything goes dark, and you are back at the desk
   const seen = new Set(), done = () => !(here().ask || here().cut) || seen.has(stop), locked = () => !!here().cable;
   function found() { if (done()) return; seen.add(stop); cheer(); render(); }
   let moved = 0;
@@ -40,14 +49,15 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     stop = i; reading++; sliding = false; tried = proof = part = null; view = 'tour'; problem = ''; deeper = false; element.style.minHeight = '';
     const s = here();
     fault = s.fault ? { ring: FAULTS[0], found: false } : null;
-    set({ open: !s.closed, prompt: s.prompt, sentence: null, focus: s.focus ?? null, out: {}, hidden: fault?.ring ?? null, hint: null, guess: !!s.guess, upto: null,
+    set({ open: !s.closed, prompt: s.prompt, sentence: null, focus: s.focus ?? null, out: {}, hidden: fault?.ring ?? null, hint: null, guess: !!s.guess, mute: !!s.mute, upto: null,
       ...home(), hold: !!s.closed, tail: null, swap: s.cable ?? null, cabled: !!s.wired, quiet: !!s.cable }, { replay: true });
     element.scrollTop = 0;
     if (s.closed) enter(from === 1);
   }
-  // Seventeen marks, a gap between chapters; click one to go there.
+  // A mark for every stop, a gap between chapters. One tab stop; the arrows walk along them.
   const chapters = () => h('nav', { className: 'chapters', 'aria-label': t('Progress', 'Voortgang') }, STOPS.slice(1).map((s, i) => h('button', { type: 'button', title: `${s.part}: ${s.title}`, 'aria-label': `${i + 1}. ${s.title}`,
-    className: `${i + 1 < stop ? 'done' : ''} ${i && STOPS[i].part !== s.part ? 'first' : ''}`, 'aria-current': i + 1 === stop ? 'step' : 'false', onclick: () => go(i + 1) })));
+    className: `${i + 1 < stop ? 'done' : ''} ${i && STOPS[i].part !== s.part ? 'first' : ''}`, 'aria-current': i + 1 === stop ? 'step' : 'false', tabIndex: i + 1 === stop ? 0 : -1, onclick: () => go(i + 1),
+    onkeydown: (e) => { const to = { ArrowRight: 'nextElementSibling', ArrowLeft: 'previousElementSibling' }[e.key]; if (to) e.currentTarget[to]?.focus(); } })));
   const next = () => { if (performance.now() - moved > 400) go(Math.min(stop + 1, STOPS.length - 1)); }; // a double click is one step
   // Put another word in the sentence; without a name it is the next one. The first swap brings the cable.
   function swapTo(w) {
@@ -64,11 +74,11 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     if (!state.cabled) return [...s.text.map((line) => p(line)), p(t('Put bridge where spoon was.', 'Vervang spoon door bridge.'), 'ask'), words([all[1]])];
     if (!done()) return [p(t(`Now there is no ${noun}. So it doesn’t need the film: it looks back in your sentence.`, `Nu is er geen ${noun}. Het heeft de film dus niet nodig: het kijkt terug in jouw zin.`)),
       p(t(`This cable carries ${noun} from your sentence to the end. Cut it.`, `Deze kabel brengt ${noun} van jouw zin naar het einde. Knip hem door.`), 'ask')];
-    const top = run && word(run.top[0][0]), gone = top !== noun;
+    const top = run && word(run.top[0][0]), gone = top !== noun, second = run && word(run.top.find(([w]) => ![top, noun].includes(word(w)))[0]);
     return [
       words(all),
       p(!cutting() ? t(`The cable is back, and so is ${noun}. Put something else there, or cut again.`, `De kabel zit er weer aan, en ${noun} is terug. Zet er iets anders neer, of knip opnieuw.`)
-        : !run ? '' : gone ? t(`Now it says “there is no ${top}”. Most of your word came through that cable. The rest comes through others. You will meet them later.`, `Nu zegt het “there is no ${top}”. Het meeste van jouw woord kwam door die kabel. De rest komt door andere. Die kom je later tegen.`)
+        : !run ? '' : gone ? t(`${noun} drops from ${percent(d.runs[''].p)} to ${percent(run.p)} and is no longer on top: ${top}, ${second} and ${noun} are about level. The rest comes through other cables. You will meet them later.`, `${noun} zakt van ${percent(d.runs[''].p)} naar ${percent(run.p)} en staat niet meer bovenaan: ${top}, ${second} en ${noun} zijn ongeveer even groot. De rest komt door andere kabels. Die kom je later tegen.`)
           : t(`${noun} drops from ${percent(d.runs[''].p)} to ${percent(run.p)}, but stays on top: there are more cables. You will meet them later.`, `${noun} zakt van ${percent(d.runs[''].p)} naar ${percent(run.p)}, maar blijft bovenaan: er zijn meer kabels. Die kom je later tegen.`), 'after'),
     ];
   }
@@ -87,7 +97,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     if (!fault || fault.found) return;
     element.style.minHeight = `${element.offsetHeight}px`; // so Next does not slide under your finger
     tried = +ring.slice(1); fault.found = tried === +fault.ring.slice(1); view = 'tour'; part = null;
-    set({ focus: null, hint: ring, ...(fault.found && { hidden: null }) }, { replay: fault.found }); render(); if (fault.found) element.querySelector('.after')?.scrollIntoView({ block: 'center' });
+    set({ focus: null, hint: ring, ...(fault.found && { hidden: null }) }, { replay: fault.found }); render(); if (fault.found) element.querySelector('.after')?.scrollIntoView({ block: 'nearest' });
   }
   function newFault() {
     const rest = FAULTS.filter((f) => f !== fault.ring);
@@ -125,7 +135,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     const run = shown(), names = Object.keys(state.out).filter((k) => state.out[k] > 0.004);
     if (!run) return [];
     const base = prompt().runs[''], amount = names.length === 1 ? state.out[names[0]] : 1;
-    const what = names.length > 1 ? names.every((k) => k[0] === 'h') ? t(`${names.length} cables`, `${names.length} kabels`) : t(`${names.length} parts`, `${names.length} onderdelen`) : names.length ? partName(names[0]) : '';
+    const what = names.length === 1 && names[0] === here().snip ? t('this cable', 'deze kabel') : names.length > 1 ? names.every((k) => k[0] === 'h') ? t(`${names.length} cables`, `${names.length} kabels`) : t(`${names.length} parts`, `${names.length} onderdelen`) : names.length ? partName(names[0]) : '';
     return [
       names.length > 0 && p(t(`${amount > 0.995 ? 'Without' : `${Math.round(amount * 100)}% gone:`} ${what}${amount > 0.995 ? ',' : '.'} ${word(prompt().answer)} goes from ${percent(base.p)} to ${percent(run.p)}.`, `${amount > 0.995 ? 'Zonder' : `${Math.round(amount * 100)}% weg:`} ${what}${amount > 0.995 ? ` gaat ${word(prompt().answer)}` : `. ${word(prompt().answer)} gaat`} van ${percent(base.p)} naar ${percent(run.p)}.`), 'result'),
       bars(run),
@@ -138,27 +148,28 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
 
   // Views -------------------------------------------------------------------
   // One idea: the scene, what to do, and once it happened the sentence that names it.
+  const saw = (s) => steady(s) && done() && (!s.snip || state.out[s.snip] > 0) && p(s.after, 'after'); // put back what you cut, and the sentence about it goes
   const steady = (s) => !!(s.dial || s.scrub || s.snip);
   function idea(s) {
     if (s.cut) return lepel(s);
     // With the controls on the card itself the text above them stays, so nothing moves under your finger; what you saw comes below.
-    return done() && !steady(s) ? [p(s.after, 'after')] : [...s.text.map((line) => p(line)), p(s.ask, 'ask')];
+    return done() && !steady(s) ? [p(s.after.replace('{thing}', word(prompt().answer)), 'after')] : [...s.text.map((line) => p(line)), p(s.ask, 'ask')];
   }
   function faulty() {
     const top = shown() && word(shown().top[0][0]), n = tried + 1, first = +fault.ring.slice(1) + 1;
     return [
-      h('div', { className: 'compare' }, h('b', {}, t('Healthy', 'Gezond')), steps(prompt().runs[''], t('Healthy machine', 'Gezonde machine')), h('b', {}, t('Broken', 'Kapot')), h('div', { id: 'live' })),
+      h('div', { className: 'compare' }, h('b', {}, t('Healthy', 'Gezond')), steps(prompt().runs[''], t('Healthy machine', 'Gezonde machine')), h('b', {}, fault.found ? t('Repaired', 'Gemaakt') : t('Broken', 'Kapot')), h('div', { id: 'live' })),
       p(t('Put a healthy block back', 'Zet een gezond blok terug'), 'ask'),
       h('div', { className: 'heads blocks', role: 'group', 'aria-label': t('Put a healthy block back', 'Zet een gezond blok terug') }, Array.from({ length: 12 }, (_, b) => button(b + 1, () => inspect(`a${b}`), { 'aria-pressed': tried === b }))),
       tried !== null && p(!fault.found ? t(`Block ${n} is healthy again. It still says ${top}.`, `Blok ${n} is weer gezond. Het zegt nog steeds ${top}.`)
-        : t(`Block ${n} is healthy again, and ${word(prompt().answer)} is back. It was ${partName(fault.ring).replace(/ (ring).*/, ' $1')}.`, `Blok ${n} is weer gezond, en ${word(prompt().answer)} is terug. Het was ${partName(fault.ring).replace(/ (ring).*/, ' $1')}.`), 'after'),
+        : t(`Block ${n} is healthy again, and ${word(prompt().answer)} is back. It was ${partName(fault.ring)}.`, `Blok ${n} is weer gezond, en ${word(prompt().answer)} is terug. Het was ${partName(fault.ring)}.`), 'after'),
       ...(fault.found ? [p(t(`The guess first differed in block ${first}, and that is where the fault was. In a real model that is only a first clue. Researchers do put healthy parts into a faulty computation, to see what repairs it.`, `De gok week voor het eerst af in blok ${first}, en daar zat de fout. In een echt model is dat alleen een eerste aanwijzing. Onderzoekers zetten wel echt gezonde stukken in een zieke berekening, om te zien wat het herstelt.`)),
         button(t('Hide another fault', 'Verstop een andere fout'), newFault, { className: 'do' })] : []),
     ];
   }
   // Every ring as a button, for keyboards and thumbs.
-  const rings = () => h('div', { className: 'rings', role: 'group', 'aria-label': t('Choose a ring', 'Kies een ring') }, ['a', 'm'].map((k) => Array.from({ length: 12 }, (_, b) =>
-    button(b + 1, () => inspect(`${k}${b}`), { className: k, 'aria-label': capital(partName(`${k}${b}`)), 'aria-pressed': state.hint === `${k}${b}` || !!state.out[`${k}${b}`] }))));
+  const rings = () => h('div', { className: 'rings', role: 'group', 'aria-label': t('Choose a ring', 'Kies een ring') }, ['a', 'm'].map((k) => [h('span', { className: k }, k === 'a' ? t('black: fetches', 'zwart: haalt op') : t('red: works on it', 'rood: verwerkt')), ...Array.from({ length: 12 }, (_, b) =>
+    button(b + 1, () => inspect(`${k}${b}`), { className: k, 'aria-label': capital(partName(`${k}${b}`)), 'aria-pressed': state.hint === `${k}${b}` || !!state.out[`${k}${b}`] }))]).flat());
   function bench() {
     const type = async (e, longer) => {
       e?.preventDefault(); problem = '';
@@ -174,6 +185,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     return [
       h('select', { 'aria-label': t('Sentence', 'Zin'), onchange: (e) => { reading++; problem = typed = ''; set({ prompt: e.target.value, sentence: null, out: {}, focus: null, guess: true, upto: null }, { replay: true }); } },
         NAMES.map((n) => h('option', { value: n, selected: !state.sentence && n === state.prompt }, PROMPTS[n].text)), state.sentence && h('option', { selected: true }, state.sentence.text)),
+      rings(), h('div', { id: 'live' }),
       ...(live.status === 'ready' ? [
         h('form', { onsubmit: type }, h('input', { type: 'text', id: 'own', value: typed || state.sentence?.text || '', placeholder: t('Type an English sentence', 'Typ een Engelse zin'), 'aria-label': t('Your own sentence', 'Eigen zin'), oninput: (e) => { typed = e.target.value; } }), h('button', { type: 'submit', className: 'do' }, t('Read', 'Lees'))),
         problem && p(problem, 'quiet'),
@@ -185,7 +197,6 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
         : [p(t('Type for yourself, and take out more than one part at a time? For that your browser fetches the real model: 190 MB, once.', 'Zelf typen, en meer dan één onderdeel tegelijk weghalen? Daarvoor haalt je browser het echte model op: 190 MB, eenmalig.'), 'quiet'),
           live.status === 'failed' && p(t('Fetching it failed. Check your connection and try again.', 'Het ophalen lukte niet. Controleer je verbinding en probeer het nog eens.'), 'ask'),
           button(t('Fetch GPT-2', 'Haal GPT-2 op'), () => startLive(render), { className: 'do', id: 'fetch' })]),
-      rings(), h('div', { id: 'live' }),
     ];
   }
   function tour() {
@@ -198,13 +209,13 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
       ...(s.fault ? faulty() : []),
       ...(s.bench ? bench() : []),
       s.snip && !state.out[s.snip] && button(t('Cut it', 'Knip hem door'), () => pulled({ [s.snip]: 1 }), { className: 'do', id: 'snip' }),
-      ...(s.fault || s.bench || s.evidence ? [] : [s.dial && dial(), s.scrub && h('div', { id: 'live' }), steady(s) && done() && p(s.after, 'after'), !s.scrub && h('div', { id: 'live' })]),
+      ...(s.fault || s.bench || s.evidence ? [] : [s.dial && p(t('Cables cut', 'Kabels doorgeknipt'), 'result'), s.dial && dial(), s.scrub && h('div', { id: 'live' }), !small() && saw(s), !s.scrub && h('div', { id: 'live' }), small() && saw(s)]),
       ...(deeper && s.more && done() ? s.more.map((line) => p(line)) : []),
       s.more && done() && button(deeper ? t('Less', 'Minder diep') : t('Deeper', 'Dieper'), () => { deeper = !deeper; render(); if (deeper && small()) element.querySelector('#deeper').scrollIntoView({ behavior: 'smooth', block: 'end' }); }, { className: 'do', id: 'deeper', 'aria-expanded': deeper }),
       h('div', { className: 'nav' },
         h('span', { className: 'count' }, stop ? s.part : ''),
         stop > 0 && button(t('Back', 'Terug'), () => go(stop - 1)),
-        last ? button(t('Start again', 'Begin opnieuw'), () => { seen.clear(); go(0); }, { className: 'main' }) : button(s.next ?? t('Next', 'Verder'), next, { className: 'main', id: 'next' })),
+        last ? button(t('Start again', 'Begin opnieuw'), async () => { if (leaving) return; leaving = true; await ending(); leaving = false; seen.clear(); go(0); }, { className: 'main' }) : button(s.next ?? t('Next', 'Verder'), next, { className: 'main', id: 'next' })),
     ];
   }
   function detail() {
@@ -253,10 +264,12 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
   // On a phone the worksheet is part of the card; there is no room beside it.
   function dock() {
     const slot = view === 'tour' && !!here().sheet && !deep(); // at these stops the computation is the picture, so on a phone it takes the machine's place
-    document.body.classList.toggle('slot', slot); element.classList.toggle('steady', view === 'part' || !!here().fault || !!here().bench || steady(here())); // on a phone the card grows upwards: hold its height, and the controls stay under your thumb
+    document.body.classList.toggle('slot', slot); element.dataset.stop = here().id; element.classList.toggle('steady', view === 'part' || !!here().fault || !!here().bench || steady(here())); // on a phone the card grows upwards: hold its height, and the controls stay under your thumb
     if (small() && !slot) element.querySelector('.nav').before(sheet.element);
     else if (element.contains(sheet.element)) element.after(sheet.element);
   }
+  const more = () => element.classList.toggle('more', element.scrollHeight - element.scrollTop - element.clientHeight > 12); // there is more below
+  element.addEventListener('scroll', more, { passive: true });
   function render() {
     showSheet();
     if (sliding) return follow();
@@ -267,8 +280,9 @@ export function createCard({ state, set, shown, enter, sheet, cheer }) {
     element.replaceChildren(...(view === 'part' ? detail() : tour()).flat(2).filter(Boolean));
     dock();
     follow();
+    more();
     if (old) (all().find((el) => !el.disabled && key(el) === was) ?? element.querySelector('.main'))?.focus({ preventScroll: true });
   }
-  return { element, swapTo, render, follow: () => (here().cut && view === 'tour' ? render() : follow()), next, inspect, suspect, pulled, waits: locked, snip, snips: () => !!here().cut, start: (i) => go(Math.max(0, STOPS.findIndex((s, n) => s.id === i || String(n) === String(i)))), stop: () => stop, id: () => here().id, swaps: () => !!here().swap && !(here().cut && state.cabled && !done()), stops: STOPS.length - 1,
+  return { element, swapTo, render, follow: () => (here().cut && view === 'tour' ? render() : follow()), next, inspect, suspect, pulled, waits: locked, snip, snips: () => !!here().cut, due: () => !!here().cut && state.cabled && !done(), start: (i) => go(Math.max(0, STOPS.findIndex((s, n) => s.id === i || String(n) === String(i)))), stop: () => stop, id: () => here().id, swaps: () => !!here().swap && !(here().cut && state.cabled && !done()), stops: STOPS.length - 1,
     scrubs: () => !!here().scrub, faulty: () => !!fault && !fault.found, fault: () => fault?.ring };
 }

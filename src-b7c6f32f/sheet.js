@@ -105,7 +105,7 @@ const SHEETS = {
         lines.map((l, r) => [r ? h('i', {}) : role(t('the table', 'de tabel'), t('always the same', 'altijd hetzelfde'), 'fixed'), cells(c.cols.map((col) => at(l, col)), 0.45, 2, `still ${deeper && r === line ? 'lit' : ''}`).map((el) => aim(el, r)), h('em', {}, '…'),
           aim(h(deeper ? 'button' : 'b', { ...(deeper && { type: 'button', 'aria-pressed': String(r === line) }), className: `num moves key ${out[r] < 0 ? 'down' : ''}`, style: tint(out[r], 5) }, num(out[r])), r)]),
       ].flat(3));
-      if (deeper) say.replaceChildren(t('The line you point at: ', 'De regel die je aanwijst: '), parts.map((v, i) => `${i ? (v < 0 ? ' − ' : ' + ') : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}`).join(''), t(` … and 762 more (${signed(other, 2)}) = `, ` … en nog 762 (${signed(other, 2)}) = `), h('b', {}, num(out[line])));
+      if (deeper) say.replaceChildren(t('This line: ', 'Deze regel: '), parts.map((v, i) => `${i ? (v < 0 ? ' − ' : ' + ') : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}`).join(''), t(` … and 762 more (${signed(other, 2)}) = `, ` … en nog 762 (${signed(other, 2)}) = `), h('b', {}, num(out[line])));
     }).catch(() => box.replaceChildren(h('p', {}, t('The table could not be fetched.', 'De tabel kon niet worden opgehaald.'))));
     const say = h('p', { className: 'sumline' }), aim = (el, r) => { if (deeper) { el.onclick = () => act.line(r); el.onmouseenter = () => r !== line && act.line(r); } return el; };
     return [tiles(d, five(d), j, (i) => { const all = [...new Set([...(tried ?? [noun]), i])]; act.pick(i, { tried: all }); if (all.length > 2) found(); }), h('div', { className: 'through' }, box, h('span', { className: 'label' }, t('comes out: its key', 'komt eruit: zijn key'))), say];
@@ -117,7 +117,7 @@ const SHEETS = {
     const canvas = h('canvas', { className: 'matrix', role: 'img', 'aria-label': t('Grid: every row is a word that asks, every column a word that answers', 'Rooster: elke rij is een woord dat vraagt, elke kolom een woord dat antwoordt') });
     grid(canvas, d.tokens, raw, (i, j) => all[i][j] ?? 0, { full: told, shares: true, at: [n - 1, noun], born: since, point: tell }); tell(n - 1, noun);
     const go = !told && button(t('Let every word ask', 'Laat elk woord vragen'), found); if (go) go.classList.add('go');
-    return [h('div', { className: 'beside' }, canvas, h('div', {}, title, told ? h('p', {}, t(`${n} × ${n} cells, 64 multiplications each: ${number(n * n * 64)}, in one go. Point at a cell.`, `${n} × ${n} vakjes, elk 64 keer vermenigvuldigen: ${number(n * n * 64)}, in één klap. Wijs een vakje aan.`)) : go))];
+    return [h('div', { className: 'beside' }, canvas, h('div', {}, title, told ? h('p', {}, t(`${n} × ${n} cells, 64 multiplications each: ${number(n * n * 64)}, in one go. Choose a cell.`, `${n} × ${n} vakjes, elk 64 keer vermenigvuldigen: ${number(n * n * 64)}, in één klap. Kies een vakje.`)) : go))];
   },
   // The odds themselves, as 100 columns of code. Chance picks one.
   fall(d, deep, { drawn = null, since, cut }, act) {
@@ -131,7 +131,7 @@ const SHEETS = {
     const pull = (all) => () => { const at = Math.floor(Math.random() * 100), w = all[at]; act.draw(at); found?.(); act.further(w); };
     if (after) { // the drawn piece is in the sentence; these are the odds behind it
       const run = after.run, g = groups(run.columns), odds = Object.fromEntries(run.top), canvas = h('canvas', { className: 'fall', role: 'img', 'aria-label': run.top.slice(0, 5).map(([w, p]) => `${word(w)} ${percent(p)}`).join(', ') }); fall(canvas, run.columns, null, { born: since });
-      return [canvas, names(g, null, (w) => (odds[w] ? percent(odds[w]) : ''), '%'), h('div', { className: 'chance' }, h('p', {}, t('Chance picked ', 'Het lot koos '), h('b', { className: 'answer' }, word(after.piece)), t('. These are the odds for the piece after it.', '. Dit zijn de kansen voor het stukje erna.')), button(t('Draw again', 'Nog een keer'), act.again))];
+      return [canvas, names(g, null, (w) => (odds[w] ? percent(odds[w]) : ''), '%'), h('div', { className: 'chance' }, h('p', {}, t('Chance picked ', 'Het lot koos '), h('b', { className: 'answer' }, word(after.piece)), t('. These are the odds for the piece after it.', '. Dit zijn de kansen voor het stukje erna.')), button(t('Take it back', 'Haal het weer weg'), act.again))];
     }
     const best = deep.logits[0][1], share = (behind) => Math.exp(-behind / heat), list = deep.logits.map(([w, v]) => [w, share(best - v)]), others = deep.others.reduce((s, n, i) => s + n * share((i + 0.5) / 20), 0);
     const sum = list.reduce((s, [, v]) => s + v, others), known = new Set(list.map(([w]) => w)), spare = deep.columns.filter((w) => !known.has(w)), count = [...list.map(([w, v]) => [w, v / sum * 100]), [null, others / sum * 100]].map(([w, v]) => [w, Math.floor(v), v % 1]);
@@ -267,7 +267,7 @@ export function createSheet({ state, set, inspect }) {
   function draw() {
     if (!kind || !held) return;
     const { d, deep } = held, slider = element.querySelector('input[type=range]'), sliding = slider && slider === document.activeElement;
-    const at = [...element.querySelectorAll('button')].indexOf(document.activeElement);
+    const at = [...element.querySelectorAll('button')].indexOf(document.activeElement), count = element.querySelectorAll('button').length;
     const parts = SHEETS[kind](d, deep, { ...state, ...local }, act).filter(Boolean);
     if (sliding) { [...element.children].forEach((el, i) => el.contains(slider) ? el.querySelector('output')?.replaceWith(parts[i].querySelector('output')) : el.replaceWith(parts[i])); return; } // keep the slider under the thumb
     const before = [...element.querySelectorAll('i[style*="--v"]')].map((i) => getComputedStyle(i).getPropertyValue('--v'));
@@ -276,7 +276,9 @@ export function createSheet({ state, set, inspect }) {
     if (!calm.matches && kind !== 'sum' && before.length === now.length) now.forEach((i, n) => before[n] !== i.style.getPropertyValue('--v') && i.animate([{ '--v': before[n] }, { '--v': i.style.getPropertyValue('--v') }], { duration: 350, easing: 'ease-out' }));
     const row = element.querySelector('.cells'), here = row?.querySelector('.from'); // keep the piece you look from in sight
     if (here) row.scrollLeft = here.offsetLeft - row.offsetLeft - row.clientWidth + here.offsetWidth + 2;
-    if (at >= 0) element.querySelectorAll('button')[at]?.focus({ preventScroll: true });
+    // The same button, or if yours is gone the next one to press, or Next.
+    const again = element.querySelectorAll('button')[at];
+    if (at >= 0) (again && !again.disabled && element.querySelectorAll('button').length === count ? again : element.querySelector('.parcel:not(:disabled)') ?? document.getElementById('next'))?.focus({ preventScroll: true });
   }
   return {
     element,

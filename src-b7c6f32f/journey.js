@@ -9,7 +9,7 @@ const h = (tag, props = {}, ...children) => {
 };
 const ease = (t) => t * t * (3 - 2 * t), DEEPEST = 6;
 const TELL = [
-  t('Every screen shows a possible next piece. A piece with a 10% chance is on 20 of the 200 screens.', 'Elk scherm toont een mogelijk volgend stukje. Een stukje met 10% kans staat op 20 van de 200 schermen.'),
+  t('Every screen shows a possible next piece: a word or part of a word. A piece with a 10% chance is on about 20 of the 200 screens.', 'Op elk scherm staat een mogelijk volgend stukje: een woord of een deel ervan. Een stukje met 10% kans staat op ongeveer 20 van de 200 schermen.'),
   t('Your piece is part of the text now. The model worked out new odds, and there is a new wall.', 'Jouw stukje hoort nu bij de tekst. Het model heeft nieuwe kansen berekend, en er hangt een nieuwe wand.'),
   t('It only sees the text up to here. It does not know what you just turned down.', 'Het ziet alleen de tekst tot hier. Wat je net niet koos, weet het niet.'),
   t('Nowhere is a story written out. Every wall gives odds for exactly one piece.', 'Nergens staat een verhaal uitgeschreven. Elke wand geeft kansen voor precies één stukje.'),

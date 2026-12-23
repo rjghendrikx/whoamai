@@ -108,6 +108,7 @@ const panels = [];
 
 // Data on the machine ------------------------------------------------------
 const looks = createLooks({ scene, renderer, bloom, grade, code }), look = looks.look;
+composer.insertPass(looks.ship.pass, 4); // the EMP, over the finished picture
 
 // A see-through plate with drawn text; redraw with .draw(fn).
 function plate(w, h, px = 256) {
@@ -327,7 +328,9 @@ function paintLine() {
   const wires = state.cabled ? Object.assign(document.createElement('canvas'), { className: 'wires' }) : '', before = Object.assign(document.createElement('span'), { className: 'before' });
   before.append(text.slice(0, at + 1), thing, text.slice(at + 1 + noun.length, cut));
   const out = Object.keys(state.out).length > 0, scissors = wires && card.snips() ? Object.assign(document.createElement('button'), { type: 'button', id: 'cut', hidden: true, textContent: out ? t('Reconnect', 'Sluit weer aan') : t('✂ Cut', '✂ Knip'), onclick: () => card.snip() }) : '';
+  const held = document.activeElement?.id === 'cut'; // the button you pressed is replaced: go on to Next
   line.replaceChildren(wires, before, last, ...answer, scissors);
+  if (held) document.getElementById('next')?.focus({ preventScroll: true });
 }
 // The cable grows when the machine has spoken; cut, both halves fall back.
 let plugged = 0, torn = 0;
@@ -341,7 +344,7 @@ function plug(dt) {
   torn = !cut ? 0 : reduced.matches ? 1 : Math.min(1, torn + dt / 0.7);
   const [b, k] = state.swap, look = prompt().look(b, k, prompt().tokens.length - 1), scissors = line.querySelector('#cut');
   const [x, y] = cable(wires, line.querySelector('.thing'), line.querySelector('.last'), Math.round(look[prompt().tokens.indexOf(prompt().answer)] * 100), { grow: plugged ** 2 * 0.3 + 0.0001 + (plugged === 1 ? 1 : 0), torn });
-  if (scissors && plugged === 1) { scissors.hidden = false; scissors.style.left = `${x}px`; scissors.style.top = `${y}px`; }
+  if (scissors && plugged === 1) { if (scissors.hidden && card.due() && document.activeElement?.id === 'next') queueMicrotask(() => scissors.focus({ preventScroll: true })); scissors.hidden = false; scissors.style.left = `${x}px`; scissors.style.top = `${y}px`; }
   if (plugged === 1 && torn === goal) wires.dataset.done = key;
 }
 
@@ -535,7 +538,7 @@ function showGuesses(dt) {
     g.column.position.set(at, COLUMN_Y, 0); g.foot.position.set(at, COLUMN_Y, 0);
     g.ghost.visible = on && touched && !state.hidden; g.ghost.position.set(at, COLUMN_Y, 0); g.ghost.scale.y = Math.max(0.02, g.base * COLUMN_H);
     if (s) g.m.position.set(blockX(s.middle), COLUMN_Y + COLUMN_H + 0.32 + s.row * (phone.matches ? 0.3 : 0.44), 0);
-    fade(g.m, on && !!s && !(phone.matches && s.to === 11)); // on a phone the sentence above already says the last one
+    fade(g.m, on && !!s && !state.mute && !(phone.matches && s.to === 11)); // on a phone the sentence above already says the last one
   }
   const said = (showing && flow === 1);
   const lamp = showing && card.scrubs() && flow === 1 && !state.focus;
@@ -578,7 +581,8 @@ function arrive() {
   arriving = setTimeout(() => setLook('ship'), 1500);
 }
 const sheet = createSheet({ state, set, inspect: (id) => card.inspect(id) });
-const card = createCard({ sheet, cheer: () => { cheering = reduced.matches ? 0 : 1; }, enter: (again) => { document.body.classList.add('inside'); journey.start(again); }, state, set, shown: () => shown });
+const card = createCard({ sheet, finale: () => looks.ship.emp(), cheer: () => { cheering = reduced.matches ? 0 : 1; }, enter: (again) => { document.body.classList.add('inside'); journey.start(again); }, state, set, shown: () => shown });
+looks.ship.watch(() => ({ camera, inside: journey.active, said: line.dataset.said === 'true' && !state.quiet, run: shown, answer: prompt().answer, upto: state.upto })); // the station shows what the line says, and nothing while the machine keeps its guesses to itself
 const link = new URLSearchParams(location.search), asked = link.get('look');
 state.look = null; // so the first setLook paints everything
 setLook(looks.names.includes(asked) ? asked : 'ship');
@@ -602,3 +606,4 @@ window.__app = {
     return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
   },
 };
+Object.assign(window.__app, { emp: looks.ship.emp, recover: looks.ship.recover, pose: looks.ship.pose });
