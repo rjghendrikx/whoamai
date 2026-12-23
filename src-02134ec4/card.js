@@ -155,7 +155,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   function elsewhere() {
     const run = shown(), out = Object.keys(state.out);
     return run && out.length === 1 && 'am'.includes(out[0][0]) && !state.sentence && run.top[0][0] !== prompt().answer
-      ? p(t('Only this sentence? Choose another one: the ring stays out.', 'Alleen bij deze zin? Kies een andere: de ring blijft eruit.'), 'quiet') : '';
+      ? p(t('Try another sentence: it stays out.', 'Probeer een andere zin: hij blijft eruit.'), 'quiet') : '';
   }
   const LIVE = {
     scrub: () => slider(t('Light in block', 'Licht in blok'), state.upto ?? 11, (e) => set({ upto: +e.target.value }), 11, `${(state.upto ?? 11) + 1}`),
@@ -202,7 +202,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
         NAMES.map((n) => h('option', { value: n, selected: !state.sentence && n === state.prompt }, PROMPTS[n].text)), state.sentence && h('option', { selected: true }, state.sentence.text)),
       back = Object.keys(state.out).length > 0 && h('div', { className: 'pull' }, button(Object.keys(state.out).length > 1 ? t('Put all back', 'Alles terug') : t('Put it back', 'Zet terug'), () => { pulled({}); render(); }, { className: 'do' }), button(t('Look inside', 'Kijk erin'), () => inspect(chosen && state.out[chosen] ? chosen : Object.keys(state.out)[0]), { className: 'do', id: 'inside' })), result = h('div', { id: 'live' }), also = h('div', { id: 'also' });
     return [
-      ...(small() ? [rings(), result, back, also, choice] : [choice, result, rings(), back, also]), // on a phone the rings and what they do fit above the fold
+      ...(small() ? [h('div', { className: 'top' }, Object.keys(state.out).length > 0 ? [result, also] : here().text.map((line) => p(line))), rings(), back, choice] : [choice, result, rings(), back, also]), // on a phone the outcome takes the place of the text above the rings, at the same height
       ...(live.status === 'ready' ? [
         h('form', { onsubmit: type }, h('input', { type: 'text', id: 'own', value: typed || state.sentence?.text || '', placeholder: t('Type an English sentence', 'Typ een Engelse zin'), 'aria-label': t('Your own sentence', 'Eigen zin'), oninput: (e) => { typed = e.target.value; } }), h('button', { type: 'submit', className: 'do' }, t('Read', 'Lees'))),
         problem && p(problem, 'quiet'),
@@ -221,7 +221,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     return [
       stop > 0 && chapters(),
       h('h1', {}, s.title),
-      ...(s.ask || s.cut ? idea(s) : (s.evidence && proof !== null) || fault?.found ? [] : s.text.map((line) => p(line))), // read by now; make room for the answer
+      ...(s.ask || s.cut ? idea(s) : (s.evidence && proof !== null) || fault?.found || (s.bench && small()) ? [] : s.text.map((line) => p(line))), // read by now; make room for the answer
       ...(s.evidence ? [h('div', { className: 'options' }, s.evidence.map(([claim], i) => button(claim, () => { proof = i; render(); }, { 'aria-pressed': proof === i }))), proof !== null && p(s.evidence[proof][1])] : []),
       ...(s.fault ? faulty() : []),
       ...(s.bench ? bench() : []),

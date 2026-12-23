@@ -91,24 +91,30 @@ const SHEETS = {
       h('div', { className: `arrives ${all ? 'told' : ''}` }, h('span', {}, t(`arrives at “${word(d.tokens.at(-1))}”`, `komt aan bij “${word(d.tokens.at(-1))}”`)), h('p', {}, all ? arrives.filter(([w], i) => arrives.findIndex(([v]) => v.toLowerCase() === w.toLowerCase()) === i).map(([w, v]) => h('b', { style: `--a:${v / arrives[0][1]}`, className: w === d.answer ? 'answer' : '' }, word(w))) : '…')),
     ];
   },
-  // Where a key comes from: a row times a fixed table. Four of its 64 lines, six of its 768 columns; your browser does the whole sum.
+  // Where a key comes from: a row times a fixed table. Four of its 64 lines, six of its 768 columns (three on a phone); your browser does the whole sum.
+  // Every word you send through leaves its key in a column of its own: one table, all the words.
   tables(d, deep, { pick, tried, line = 0, found, told, deeper }, act) {
-    const noun = d.tokens.indexOf(d.answer), j = pick ?? noun, c = deep.cable, box = h('div', { className: 'corner' }); c.all ??= new Int16Array(bytes(c.rows).buffer);
+    const noun = d.tokens.indexOf(d.answer), j = pick ?? noun, been = [...new Set([...(tried ?? [noun]), j])], c = deep.cable, box = h('div', { className: 'corner' }); c.all ??= new Int16Array(bytes(c.rows).buffer);
     loadTables().then(({ w, scale, base }) => {
       const lines = strongest(c.q).slice(0, 4), row = (i) => c.all.subarray(i * 768, (i + 1) * 768), at = (o, col) => w[o * 768 + col] * scale;
       // The columns that differ most between these words, weighed by the table: chosen once, for all of them.
       c.cols ??= Array.from({ length: 768 }, (_, col) => { const v = five(d).map((i) => row(i)[col] * c.scale), mean = v.reduce((a, b) => a + b) / 5; return [Math.sqrt(v.reduce((s, x) => s + (x - mean) ** 2, 0)) * lines.reduce((s, o) => s + Math.abs(at(o, col)), 0), col]; }).sort((a, b) => b[0] - a[0]).slice(0, 6).map(([, col]) => col).sort((a, b) => a - b);
-      const mine = row(j), seen = c.cols.map((col) => mine[col] * c.scale), out = lines.map((o) => { let sum = base[o]; for (let col = 0; col < 768; col++) sum += mine[col] * c.scale * at(o, col); return sum; });
-      const o = lines[line], parts = c.cols.map((col, i) => seen[i] * at(o, col)), other = out[line] - parts.reduce((a, b) => a + b);
+      const cols = c.cols.slice(0, matchMedia('(max-width: 46rem)').matches ? 3 : 6), mine = row(j), seen = cols.map((col) => mine[col] * c.scale);
+      const key = (i) => lines.map((o) => { const r = row(i); let sum = base[o]; for (let col = 0; col < 768; col++) sum += r[col] * c.scale * at(o, col); return sum; }), keys = new Map(been.map((i) => [i, key(i)])), out = keys.get(j);
+      const o = lines[line], parts = cols.map((col, i) => seen[i] * at(o, col)), other = out[line] - parts.reduce((a, b) => a + b);
       box.replaceChildren(...[
-        role(word(d.tokens[j]), t('goes in: 768 numbers', 'gaat erin: 768 getallen'), 'in'), cells(seen, Math.max(...seen.map(Math.abs)), 1, 'moves'), h('em', {}, '…'), h('i', {}),
-        lines.map((l, r) => [r ? h('i', {}) : role(t('the table', 'de tabel'), t('always the same', 'altijd hetzelfde'), 'fixed'), cells(c.cols.map((col) => at(l, col)), 0.45, 2, `still ${deeper && r === line ? 'lit' : ''}`).map((el) => aim(el, r)), h('em', {}, '…'),
-          aim(h(deeper ? 'button' : 'b', { ...(deeper && { type: 'button', 'aria-pressed': String(r === line) }), className: `num moves key ${out[r] < 0 ? 'down' : ''}`, style: tint(out[r], 5) }, num(out[r])), r)]),
+        role(word(d.tokens[j]), t('goes in: 768 numbers', 'gaat erin: 768 getallen'), 'in'), cells(seen, Math.max(...seen.map(Math.abs)), 1, 'moves'), h('em', {}, '…'),
+        five(d).map((i) => h('span', { className: `whose ${i === j ? 'now' : ''} ${i === noun ? 'answer' : ''}` }, word(d.tokens[i]), h('small', {}, 'key'))),
+        lines.map((l, r) => [r ? h('i', {}) : role(t('the table', 'de tabel'), t('always the same', 'altijd hetzelfde'), 'fixed'), cells(cols.map((col) => at(l, col)), 0.45, 2, `still ${deeper && r === line ? 'lit' : ''}`).map((el) => aim(el, r)), h('em', {}, '…'),
+          five(d).map((i) => { const v = keys.get(i)?.[r];
+            return i === j ? aim(h(deeper ? 'button' : 'b', { ...(deeper && { type: 'button', 'aria-pressed': String(r === line) }), className: `num moves key ${v < 0 ? 'down' : ''}`, style: tint(v, 5) }, num(v)), r)
+              : h('b', { className: `num key kept ${v == null ? 'empty' : v < 0 ? 'down' : ''}`, onclick: () => send(i), ...(v != null && { style: tint(v, 5) }) }, v == null ? '' : num(v)); })]),
       ].flat(3));
-      if (deeper) say.replaceChildren(t('This line: ', 'Deze regel: '), parts.map((v, i) => `${i ? (v < 0 ? ' − ' : ' + ') : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}`).join(''), t(` … and 762 more (${signed(other, 2)}) = `, ` … en nog 762 (${signed(other, 2)}) = `), h('b', {}, num(out[line])));
+      if (deeper) say.replaceChildren(t('This line: ', 'Deze regel: '), parts.map((v, i) => `${i ? (v < 0 ? ' − ' : ' + ') : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}`).join(''), t(` … and ${768 - cols.length} more (${signed(other, 2)}) = `, ` … en nog ${768 - cols.length} (${signed(other, 2)}) = `), h('b', {}, num(out[line])));
     }).catch(() => box.replaceChildren(h('p', {}, t('The table could not be fetched.', 'De tabel kon niet worden opgehaald.'))));
     const say = h('p', { className: 'sumline' }), aim = (el, r) => { if (deeper) { el.onclick = () => act.line(r); el.onmouseenter = () => r !== line && act.line(r); } return el; };
-    return [tiles(d, five(d), j, (i) => { const all = [...new Set([...(tried ?? [noun]), i])]; act.pick(i, { tried: all }); if (all.length > 2) found(); }), h('div', { className: 'through' }, box, h('span', { className: 'label' }, t('comes out: its key', 'komt eruit: zijn key'))), say];
+    const send = (i) => { const all = [...new Set([...been, i])]; act.pick(i, { tried: all }); if (all.length > 2) found(); };
+    return [tiles(d, five(d), j, send), h('div', { className: 'through' }, box, h('span', { className: 'label' }, t('comes out: a key for every word', 'komt eruit: een key voor elk woord'))), say];
   },
   // Every question times every key.
   grid(d, deep, { told, found, since }) {
