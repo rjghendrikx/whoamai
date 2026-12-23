@@ -57,7 +57,7 @@ const SHEETS = {
     const n = d.tokens.length, noun = d.tokens.indexOf(d.answer), { q, k } = deep.cable, at = strongest(q), j = pick, raw = score(deep, n), total = j === undefined ? 0 : raw(n - 1, j);
     const ask = at.map((i) => q[i] / 1000), has = j === undefined ? null : at.map((i) => k[j][i] / 1000), made = has?.map((v, i) => v * ask[i]);
     return [
-      tiles(d, five(d), j, (i) => { const all = [...new Set([...tried, i])]; act.pick(i, { tried: all }); if (all.includes(noun) && all.length > 2) found(); }, (i) => (told || tried.includes(i) ? signed(raw(n - 1, i)) : '?')),
+      tiles(d, five(d), j, (i) => { const all = [...new Set([...tried, i])]; act.pick(i, { tried: all }); if (all.includes(noun) && all.includes(0)) found(); }, (i) => (told || tried.includes(i) ? signed(raw(n - 1, i)) : '?')),
       h('div', { className: 'mult' },
         role(word(d.tokens[n - 1]), t('asks: the query', 'vraagt: de query'), 'query'), cells(ask, 4.4, 1, 'query'), h('i', {}), h('i', {}),
         role(has ? word(d.tokens[j]) : '?', t('wears: its key', 'heeft: zijn key'), 'key'), has ? cells(has, 5, 1, 'key') : at.map(() => h('b', { className: 'num key empty' }, '')), h('i', {}), h('i', {}),

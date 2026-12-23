@@ -147,9 +147,15 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     return [
       whole && !names.length && p(t(`With everything in place it says ${word(run.top[0][0])}: ${percent(run.top[0][1])}.`, `Met alles op zijn plek zegt het ${word(run.top[0][0])}: ${percent(run.top[0][1])}.`), 'result'),
       names.length > 0 && p(t(`${amount > 0.995 ? 'Without' : `${Math.round(amount * 100)}% gone:`} ${what}${amount > 0.995 ? ',' : '.'} ${word(prompt().answer)} goes from ${percent(base.p)} to ${percent(run.p)}.${now}`, `${amount > 0.995 ? 'Zonder' : `${Math.round(amount * 100)}% weg:`} ${what}${amount > 0.995 ? ` gaat ${word(prompt().answer)}` : `. ${word(prompt().answer)} gaat`} van ${percent(base.p)} naar ${percent(run.p)}.${now}`), 'result'),
-      bars(run),
+      bars(whole ? { ...run, top: run.top.slice(0, 3) } : run),
       names.length > 0 && !whole && !(view === 'part' && names.length === 1 && names[0] === part) && !(here().dial && turned() > 0) && button(names.length > 1 ? t('Put all back', 'Alles terug') : t('Put it back', 'Zet terug'), () => { view = 'tour'; pulled({}); if (here().focus) set({ focus: here().focus, ...home() }); }, { className: 'do' }),
     ];
+  }
+  // Below the rings, so they do not slide away under your pointer when it appears.
+  function elsewhere() {
+    const run = shown(), out = Object.keys(state.out);
+    return run && out.length === 1 && 'am'.includes(out[0][0]) && !state.sentence && run.top[0][0] !== prompt().answer
+      ? p(t('Try another sentence: it stays out.', 'Probeer een andere zin: hij blijft eruit.'), 'quiet') : '';
   }
   const LIVE = {
     scrub: () => slider(t('Light in block', 'Licht in blok'), state.upto ?? 11, (e) => set({ upto: +e.target.value }), 11, `${(state.upto ?? 11) + 1}`),
@@ -192,11 +198,11 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
       } catch (err) { if (turn !== reading) return; problem = err.message === 'lang' ? t(`That is too long. Keep it under ${LONGEST} pieces.`, `Dat is te lang. Houd het onder ${LONGEST} stukjes.`) : err.message === 'leeg' ? t('Type a sentence first.', 'Typ eerst een zin.') : t('That did not work. Try another sentence.', 'Dat lukte niet. Probeer een andere zin.'); render(); }
     };
     const more = () => { const run = prompt().live && shown()?.scores ? shown() : null; if (run) type(null, prompt().text + draw(run, heat)); }, full = prompt().tokens.length >= LONGEST;
-    return [
-      h('select', { 'aria-label': t('Sentence', 'Zin'), onchange: (e) => { reading++; problem = typed = ''; set({ prompt: e.target.value, sentence: null, out: {}, focus: null, guess: true, upto: null }, { replay: true }); } },
+    const choice = h('select', { 'aria-label': t('Sentence', 'Zin'), onchange: (e) => { reading++; problem = typed = ''; const out = canAnswer(PROMPTS[e.target.value], state.out) ? state.out : {}; set({ prompt: e.target.value, sentence: null, out, focus: null, guess: true, upto: null }, { replay: true }); } },
         NAMES.map((n) => h('option', { value: n, selected: !state.sentence && n === state.prompt }, PROMPTS[n].text)), state.sentence && h('option', { selected: true }, state.sentence.text)),
-      h('div', { id: 'live' }), rings(),
-      Object.keys(state.out).length > 0 && h('div', { className: 'pull' }, button(Object.keys(state.out).length > 1 ? t('Put all back', 'Alles terug') : t('Put it back', 'Zet terug'), () => { pulled({}); render(); }, { className: 'do' }), button(t('Look inside', 'Kijk erin'), () => inspect(chosen && state.out[chosen] ? chosen : Object.keys(state.out)[0]), { className: 'do', id: 'inside' })),
+      back = Object.keys(state.out).length > 0 && h('div', { className: 'pull' }, button(Object.keys(state.out).length > 1 ? t('Put all back', 'Alles terug') : t('Put it back', 'Zet terug'), () => { pulled({}); render(); }, { className: 'do' }), button(t('Look inside', 'Kijk erin'), () => inspect(chosen && state.out[chosen] ? chosen : Object.keys(state.out)[0]), { className: 'do', id: 'inside' })), result = h('div', { id: 'live' }), also = h('div', { id: 'also' });
+    return [
+      ...(small() ? [h('div', { className: 'top' }, Object.keys(state.out).length > 0 ? [result, also] : here().text.map((line) => p(line))), rings(), back, choice] : [choice, result, rings(), back, also]), // on a phone the outcome takes the place of the text above the rings, at the same height
       ...(live.status === 'ready' ? [
         h('form', { onsubmit: type }, h('input', { type: 'text', id: 'own', value: typed || state.sentence?.text || '', placeholder: t('Type an English sentence', 'Typ een Engelse zin'), 'aria-label': t('Your own sentence', 'Eigen zin'), oninput: (e) => { typed = e.target.value; } }), h('button', { type: 'submit', className: 'do' }, t('Read', 'Lees'))),
         problem && p(problem, 'quiet'),
@@ -215,7 +221,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     return [
       stop > 0 && chapters(),
       h('h1', {}, s.title),
-      ...(s.ask || s.cut ? idea(s) : (s.evidence && proof !== null) || fault?.found ? [] : s.text.map((line) => p(line))), // read by now; make room for the answer
+      ...(s.ask || s.cut ? idea(s) : (s.evidence && proof !== null) || fault?.found || (s.bench && small()) ? [] : s.text.map((line) => p(line))), // read by now; make room for the answer
       ...(s.evidence ? [h('div', { className: 'options' }, s.evidence.map(([claim], i) => button(claim, () => { proof = i; render(); }, { 'aria-pressed': proof === i }))), proof !== null && p(s.evidence[proof][1])] : []),
       ...(s.fault ? faulty() : []),
       ...(s.bench ? bench() : []),
@@ -232,12 +238,12 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   function detail() {
     const d = prompt(), about = ABOUT[part], ring = part[0] === 'h' ? `a${part.slice(1).split('.')[0]}` : part, attention = ring[0] === 'a', one = `h${ring.slice(1)}.${state.head}`;
     const gone = (state.out[part] ?? 0) > 0.995, change = (name, amount) => {
-      const together = { ...state.out, [name]: amount };
-      pulled(canAnswer(prompt(), together) ? together : { [name]: amount }, part);
+      const { [name]: was, ...rest } = state.out, only = amount ? { [name]: amount } : {}, together = { ...rest, ...only };
+      pulled(canAnswer(prompt(), together) ? together : only, part);
     };
     return [
       h('h1', {}, nameOf(part)),
-      !about && h('div', { className: 'takeout' }, button(gone ? t('Put it back', 'Zet terug') : part[0] === 'h' ? t('Take this head out', 'Haal deze kop eruit') : t('Take this ring out', 'Haal deze ring eruit'), () => { change(part, gone ? 0 : 1); render(); }, { className: 'do', id: 'takeout' }), h('output', { id: 'odds' })),
+      !about && h('div', { className: 'takeout' }, button(gone ? t('Put it back', 'Zet terug') : part[0] === 'h' ? t('Take this head out', 'Haal deze kop eruit') : t('Take this ring out', 'Haal deze ring eruit'), () => { change(part, gone ? 0 : 1); if (gone && !Object.keys(state.out).length) set({ focus: ring }); render(); }, { className: 'do', id: 'takeout' }), h('output', { id: 'odds' })),
       p(about ? about[1] : attention ? t('Twelve heads fetch information from earlier pieces. Choose a head and a piece. Take the head out and you see whether the answer needs it. If nothing happens, another head may have taken over.', 'Twaalf koppen halen informatie op bij eerdere stukjes. Kies een kop en een stukje. Haal hem weg en je ziet of het antwoord hem nodig heeft. Gebeurt er niets, dan kan een andere kop het hebben overgenomen.')
         : t(`This ring works on what was fetched. It holds 3072 neurons; ${d.active[+ring.slice(1)]} of them switch on at the last piece of this sentence.`, `Deze ring verwerkt wat er is opgehaald. Er zitten 3072 neuronen in; ${d.active[+ring.slice(1)]} daarvan gaan aan bij het laatste stukje van deze zin.`)),
       (state.sentence || Object.keys(state.out).length > 0) && !about && p(state.sentence ? t('The separate sums exist only for the sentences in the list. Looking and taking out do work here.', 'De losse sommen zijn er alleen voor de zinnen uit de lijst. Kijken en weghalen werkt hier wel.') : t('Put the ring back to see its numbers again.', 'Zet de ring terug om zijn getallen weer te zien.'), 'quiet'),
@@ -246,7 +252,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
       !about && part[0] !== 'h' && slider(t('Or take it out halfway', 'Of haal hem er half uit'), Math.round((state.out[ring] ?? 0) * 100), (e) => change(ring, e.target.value / 100)),
       !about && attention && state.focus && button(t(`Take out only head ${state.head + 1}`, `Haal alleen kop ${state.head + 1} eruit`), () => { part = one; change(one, 1); }, { className: 'do', id: 'onehead' }),
       h('div', { id: 'live' }),
-      h('div', { className: 'nav' }, h('span', { className: 'count' }), button(t('Back to the story', 'Terug naar het verhaal'), () => { view = 'tour'; const s = here(); set({ focus: s.focus && !Object.keys(state.out).length ? s.focus : null, ...home() }); render(); }, { className: 'main', id: 'back' })),
+      h('div', { className: 'nav' }, h('span', { className: 'count' }), button(t('Back to the story', 'Terug naar het verhaal'), () => { view = 'tour'; const s = here(), out = s.bench || (fault && !fault.found) ? state.out : {}; set({ ...home(), out, focus: s.focus && !Object.keys(out).length ? s.focus : null }); render(); }, { className: 'main', id: 'back' })),
     ];
   }
 
@@ -260,6 +266,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
       : fault?.found && Object.keys(state.out).length ? outcome() : s.fault ? [steps(shown(), t('This machine', 'Deze machine'))] : s.scrub && !Object.keys(state.out).length ? [LIVE.scrub()] : s.bench || Object.keys(state.out).length ? outcome() : [];
     if (s.scrub && view === 'tour' && !Object.keys(state.out).length && box.querySelector('output')) { box.querySelector('output').textContent = (state.upto ?? 11) + 1; box.querySelector('input').value = state.upto ?? 11; return; }
     box.replaceChildren(...parts.filter(Boolean));
+    element.querySelector('#also')?.replaceChildren(elsewhere());
     const range = element.querySelector('.slider:not(#live *) input');
     if (!range || range === document.activeElement || !part || part[0] === 'h' || ABOUT[part] || view !== 'part') return;
     range.value = Math.round((state.out[part] ?? 0) * 100);

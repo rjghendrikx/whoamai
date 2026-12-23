@@ -22,8 +22,8 @@ export const STOPS = [
   // Attention, taken apart. One sentence, one head, one step at a time; the machine stays dark until you have seen all of it.
   {
     id: 'match', part: 'Attention', prompt: 'spoon', guess: true, wired: true, sheet: 'match', cable: [10, 0], title: t('How does the cable know where to go?', 'Hoe weet de kabel waarheen?'),
-    text: [t('“no” is looking for something. Its question is a row of numbers, the query. Every other word wears a row of numbers too, its key.', '“no” zoekt iets. Zijn vraag is een rij getallen, de query. Elk ander woord heeft ook een rij getallen: zijn key.')],
-    ask: t('Try the question on Do, bend, the, truth and spoon.', 'Stel de vraag aan Do, bend, the, truth en spoon.'),
+    text: [t('“no” is looking for something. Its question is a row of numbers, the query. Every word wears a row of numbers too, its key.', '“no” zoekt iets. Zijn vraag is een rij getallen, de query. Elk woord heeft ook een rij getallen: zijn key.')],
+    ask: t('Try the question on spoon, then on Do.', 'Stel de vraag aan spoon, en dan aan Do.'),
     after: t('Searching is just multiplying and adding up. The better a key fits the question, the higher the sum. Spoon wins, but Do comes close. Remember that.', 'Zoeken is gewoon vermenigvuldigen en optellen. Hoe beter een key bij de vraag past, hoe hoger de som. Spoon wint, maar Do komt dichtbij. Onthoud dat.'),
     more: [t('Each row really has 64 numbers. You see the six where the question is strongest; the rest is added up in one box.', 'Elke rij heeft eigenlijk 64 getallen. Je ziet de zes waar de vraag het sterkst is; de rest staat opgeteld in één vakje.')],
   },
@@ -52,7 +52,7 @@ export const STOPS = [
     id: 'grid', part: 'Attention', prompt: 'spoon', guess: true, wired: true, sheet: 'grid', deep: 'memory', cable: [10, 0], title: t('All at once', 'Alles tegelijk'),
     text: [t('So far only “no” asked a question. This is its row: the brighter a cell, the more wires.', 'Tot nu toe stelde alleen “no” een vraag. Dit is zijn rij: hoe lichter een vakje, hoe meer draden.')],
     ask: t('Now let every word ask.', 'Laat nu elk woord vragen.'),
-    after: t('Every word asks at once. Many look back at spoon, just like “no”. The top right stays dark: no word can look ahead.', 'Elk woord vraagt tegelijk. Veel woorden kijken terug naar spoon, net als “no”. Rechtsboven blijft donker: geen woord kan vooruitkijken.'),
+    after: t('Every word asks at once. The bright column is Do, the almost empty parcel: spare wires end up there. Many also look back at spoon, just like “no”. The top right stays dark: no word can look ahead.', 'Elk woord vraagt tegelijk. De lichte kolom is Do, het bijna lege pakketje: daar komen draden terecht die niets te halen hebben. Veel woorden kijken ook terug naar spoon, net als “no”. Rechtsboven blijft donker: geen woord kan vooruitkijken.'),
     more: [t('Every question times every key, in one go: matrix multiplication. Here that is 24 × 24 cells of 64 multiplications, 36,864 in all. A word that comes later is shut out, so the old rows never change when a word is added, and you can keep them.', 'Elke vraag keer elke key, in één klap: matrixvermenigvuldiging. Hier zijn dat 24 × 24 vakjes van 64 vermenigvuldigingen, samen 36.864. Een woord dat later komt telt niet mee, dus de oude rijen veranderen niet als er een woord bij komt, en kun je ze bewaren.')],
   },
   // All the heads, in the light.
