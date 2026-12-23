@@ -19,7 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='5' fill='%2304070a'/><path d='M7 9l7 7-7 7' fill='none' stroke='%238ff0b2' stroke-width='3.4'/><path d='M17 23h9' stroke='%23ffc877' stroke-width='3.4'/></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&family=Martian+Mono:wdth,wght@75,400;75,700&display=swap">
-<link rel="stylesheet" href="style-3ccf268d.css">
+<link rel="stylesheet" href="style-47db4359.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
@@ -41,7 +41,7 @@
   <button type="button" id="about"><span lang="en">About</span><span lang="nl">Over</span></button>
   <button type="button" id="lang"><span lang="en" title="Nederlands">NL</span><span lang="nl" title="English">EN</span></button>
 </div>
-<dialog id="colophon" aria-labelledby="colophon-title">
+<dialog id="colophon">
   <div lang="en">
   <h2 id="colophon-title">About this machine</h2>
   <p>Made by <a href="https://www.ruudhendrikx.nl/">Ruud Hendrikx</a>, together with Claude. Everything you see was computed with GPT-2 small, the language model OpenAI released in 2019. Newer models are far larger and get extra training, but most are family: streams, attention, neurons, odds.</p>
@@ -54,14 +54,14 @@
   <p>Gemaakt door <a href="https://www.ruudhendrikx.nl/">Ruud Hendrikx</a>, samen met Claude. Alles wat je ziet, is uitgerekend met GPT-2 small, het taalmodel dat OpenAI in 2019 openbaar maakte. Nieuwere modellen zijn veel groter en krijgen extra training, maar in de basis werken de meeste hetzelfde: stromen, aandacht, neuronen, kansen.</p>
   <p>Wat je op de werkbank typt, blijft in je browser.</p>
   <p>Verder kijken: <a href="https://poloclub.github.io/transformer-explainer/">Transformer Explainer</a> (<a href="https://doi.org/10.1145/3772318.3791725">paper</a>), <a href="https://bbycroft.net/llm">LLM Visualization</a> van Brendan Bycroft, <a href="https://www.neuronpedia.org/">Neuronpedia</a>, en Stephen Wolfram, <a href="https://writings.stephenwolfram.com/2023/02/what-is-chatgpt-doing-and-why-does-it-work/">What Is ChatGPT Doing … and Why Does It Work?</a></p>
-  <p>Over de vraag of dit begrijpen is: Beckmann en Queloz, <a href="https://doi.org/10.1007/s11098-026-02513-1">Mechanistic indicators of understanding in large language models</a>. Over de kop die het woord omlaag duwt: <a href="https://arxiv.org/abs/2310.04625">Copy Suppression</a>. Over koppen die herhalen: <a href="https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html">Induction Heads</a>.</p>
+  <p>Over de vraag of dit begrijpen is: Beckmann en Queloz, <a href="https://doi.org/10.1007/s11098-026-02513-1">Mechanistic indicators of understanding in large language models</a>. Over de kop die het woord omlaagduwt: <a href="https://arxiv.org/abs/2310.04625">Copy Suppression</a>. Over koppen die herhalen: <a href="https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html">Induction Heads</a>.</p>
   </div>
   <form method="dialog"><button class="main"><span lang="en">Back</span><span lang="nl">Terug</span></button></form>
 </dialog>
 <p id="sorry" hidden><span lang="en">This page needs WebGL 2, and that does not work here. Try another browser, or turn on hardware acceleration.</span><span lang="nl">Deze pagina heeft WebGL 2 nodig, en dat lukt hier niet. Probeer een andere browser, of zet hardwareversnelling aan.</span></p>
 <script type="module">
-  import './src-3ccf268d/lang.js';
-  import('./src-3ccf268d/main.js').catch((e) => { console.error(e); document.getElementById('sorry').hidden = false; });
+  import './src-47db4359/lang.js';
+  import('./src-47db4359/main.js').catch((e) => { console.error(e); document.getElementById('sorry').hidden = false; });
   const about = document.getElementById('colophon');
   document.getElementById('about').addEventListener('click', () => about.showModal());
   about.addEventListener('click', (e) => { if (e.target === about) about.close(); });
