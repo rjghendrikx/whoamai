@@ -116,8 +116,8 @@ export function buildLayer({ kind, depth }) {
 
 export function buildBench(length) {
   const kit = new Kit(), move = (x, y, z) => new THREE.Matrix4().setPosition(x, y, z);
-  kit.add(new THREE.BoxGeometry(length, 0.14, 0.3), 'bench', move(0, RAIL_Y - 0.06, 0));
-  kit.add(new THREE.BoxGeometry(length + 0.6, 0.12, 2.2), 'bench', move(0, RAIL_Y - 0.2, 0));
+  kit.add(new THREE.BoxGeometry(length, 0.14, 0.3, 24), 'bench', move(0, RAIL_Y - 0.06, 0));
+  kit.add(new THREE.BoxGeometry(length + 0.6, 0.12, 2.2, 24), 'bench', move(0, RAIL_Y - 0.2, 0));
   for (const x of [-1, 0, 1]) for (const z of [-0.95, 0.95]) {
     kit.add(new THREE.BoxGeometry(0.14, 0.82, 0.14), 'steel', move(x * length * 0.47, FLOOR_Y + 0.41, z));
   }

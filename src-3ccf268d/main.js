@@ -1,3 +1,4 @@
+import { bend, bendAll } from './bend.js';
 import { t, lang } from './lang.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -143,7 +144,7 @@ const guesses = Array.from({ length: 12 }, (_, b) => {
 const line = document.getElementById('line'), tag = document.getElementById('tag');
 // The streams: one thread per piece, through every ring at the place of its word. Rings read them and add to them; only in an attention
 // ring do they meet. The bright one is the last piece, where the guess is made.
-const streams = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial(), 40);
+const streams = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8, 24).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial(), 40);
 streams.raycast = () => {}; streams.frustumCulled = false; scene.add(streams);
 
 // Tokens ring: the pieces themselves. Rebuilt per sentence.
@@ -394,7 +395,7 @@ function home() {
   const fit = (width, height) => Math.max((width / 2 / tan) * (full / free.w), (height / 2 / tan) * (full / free.h));
   const l = byId[state.focus];
   if (l) {
-    const target = new THREE.Vector3(l.open, 0, 0);
+    const target = new THREE.Vector3(l.open, 0, bend(l.open));
     return { target, position: new THREE.Vector3(-0.78, 0.16, 0.62).normalize().multiplyScalar(fit(2.5, 2.7) + 0.6).add(target) };
   }
   const length = state.open ? openLength + 2.2 : closedLength + 0.8, small = phone.matches;
@@ -414,10 +415,12 @@ function aim(ev) {
 }
 function pick(ev) {
   aim(ev);
+  for (const l of layers) { l.group.position.z += bend(l.group.position.x); l.group.updateMatrixWorld(); } // where you see it
   const [found] = ray.intersectObjects([...layers.map((l) => l.group), ...(state.open ? [] : panels.map((p) => p.m))], true);
+  for (const l of layers) { l.group.position.z -= bend(l.group.position.x); l.group.updateMatrixWorld(); }
   return found && { ...found, layer: found.object.userData.layer };
 }
-const LIGHT_Y = 1.18, onScreen = (x, y) => { const v = new THREE.Vector3(x, y, 0).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+const LIGHT_Y = 1.18, onScreen = (x, y) => { const v = new THREE.Vector3(x, y, bend(x)).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
 const nearLight = (ev) => { const [x, y] = onScreen(blockX(state.upto ?? 11), LIGHT_Y); return Math.hypot(ev.clientX - x, ev.clientY - y) < 34; };
 function scrub(ev) {
   let best = 0, least = Infinity;
@@ -566,7 +569,7 @@ function frame(time) {
   if (!drag && !scrubbing) controls.enabled = !inside;
   grade.uniforms.time.value = (t * 60) % 100;
   // At the desk and between the walls the light is the screens' own.
-  stage.scene = inside?.scene ?? scene; stage.camera = inside?.camera ?? camera;
+  bendAll(scene); stage.scene = inside?.scene ?? scene; stage.camera = inside?.camera ?? camera;
   if (inside) { Object.assign(bloom, { strength: 0.3, radius: 0.7, threshold: 0.72 }); grade.uniforms.tint.value.set(0.97, 1.03, 0.9); renderer.toneMappingExposure = 1.15; }
   if (!inside) { bright = reduced.matches ? +!state.quiet : damp(bright, +!state.quiet, 2.2, dt); renderer.toneMappingExposure = look.exposure * lerp(0.3, 1, bright); cheering = Math.max(0, cheering - dt * 1.4); bloom.strength = look.bloom[0] + 0.9 * cheering ** 2; } // a right guess lights the machine up
   composer.render();
@@ -602,8 +605,8 @@ window.__app = {
   screenOf(id, up = byId[id].lift) {
     // The spot on the ring's outer wall that faces the camera: nothing stands in front of it, however close its neighbour sits.
     const x = xAt(byId[id]), side = new THREE.Vector3(0, camera.position.y - byId[id].lift, camera.position.z).normalize().multiplyScalar(0.99);
-    const v = new THREE.Vector3(x, up + side.y, side.z).project(camera);
+    const v = new THREE.Vector3(x, up + side.y, side.z + bend(x)).project(camera);
     return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
   },
 };
-Object.assign(window.__app, { emp: looks.ship.emp, recover: looks.ship.recover, pose: looks.ship.pose });
+Object.assign(window.__app, { emp: looks.ship.emp, recover: looks.ship.recover, pose: looks.ship.pose, wall: looks.ship.wall });

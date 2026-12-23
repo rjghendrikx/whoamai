@@ -110,7 +110,7 @@ const SHEETS = {
             return i === j ? aim(h(deeper ? 'button' : 'b', { ...(deeper && { type: 'button', 'aria-pressed': String(r === line) }), className: `num moves key ${v < 0 ? 'down' : ''}`, style: tint(v, 5) }, num(v)), r)
               : h('b', { className: `num key kept ${v == null ? 'empty' : v < 0 ? 'down' : ''}`, onclick: () => send(i), ...(v != null && { style: tint(v, 5) }) }, v == null ? '' : num(v)); })]),
       ].flat(3));
-      if (deeper) say.replaceChildren(t('This line: ', 'Deze regel: '), parts.map((v, i) => `${i ? (v < 0 ? ' − ' : ' + ') : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}`).join(''), t(` … and ${768 - cols.length} more (${signed(other, 2)}) = `, ` … en nog ${768 - cols.length} (${signed(other, 2)}) = `), h('b', {}, num(out[line])));
+      if (deeper) say.replaceChildren(t('This line: ', 'Deze regel: '), parts.map((v, i) => `${i ? (v < 0 ? ' − ' : ' + ') : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}`).join(''), t(` … and ${768 - cols.length} more, plus a fixed number (${signed(other, 2)}) = `, ` … en nog ${768 - cols.length}, plus een vast getal (${signed(other, 2)}) = `), h('b', {}, num(out[line])));
     }).catch(() => box.replaceChildren(h('p', {}, t('The table could not be fetched.', 'De tabel kon niet worden opgehaald.'))));
     const say = h('p', { className: 'sumline' }), aim = (el, r) => { if (deeper) { el.onclick = () => act.line(r); el.onmouseenter = () => r !== line && act.line(r); } return el; };
     const send = (i) => { const all = [...new Set([...been, i])]; act.pick(i, { tried: all }); if (all.length > 2) found(); };

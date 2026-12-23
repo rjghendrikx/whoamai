@@ -5,13 +5,15 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLOOR_Y } from './parts.js';
 import { word, percent } from './data.js';
+import { createScreens } from './screens.js';
+import { bend, GLSL } from './bend.js';
 
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
-const F = FLOOR_Y, HULL = { r: 9, y: 1.2, z: 0.8 }, LENGTH = 34, END = 16.5;
+const F = FLOOR_Y, HULL = { r: 9, y: 1.2, z: 0.8 }, LENGTH = 68, END = 33, NEAR = 16.5; // it goes on round the bend, out of sight; NEAR is the stretch around the machine
 const DARK = 0.02; // what is left of the picture when the power is gone
 const place = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1));
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const tube = (r, h, seg = 12) => new THREE.CylinderGeometry(r, r, h, seg);
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d, Math.ceil(w / 1.5)); // long things bend
+const tube = (r, h, seg = 12) => new THREE.CylinderGeometry(r, r, h, seg, Math.ceil(h / 1.5));
 
 // Geometry per material, each piece with its own paint, merged into one mesh.
 class Batch {
@@ -52,8 +54,8 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
     for (let i = 0; i < 5; i++) { const x = r() * 380, y = r() * 380, w = 60 + r() * 120, h = 50 + r() * 110; c.fillStyle = `rgba(${40 + r() * 20}, ${46 + r() * 20}, 52, .5)`; c.fillRect(x, y, w, h); c.strokeStyle = 'rgba(6,8,10,.7)'; c.lineWidth = 3; c.strokeRect(x, y, w, h); }
     c.strokeStyle = 'rgba(5,7,9,.9)'; c.lineWidth = 6; c.strokeRect(0, 0, 512, 512);
     c.fillStyle = '#0d1013'; for (let i = 0; i < 12; i++) for (const e of [16, 496]) { c.beginPath(); c.arc(24 + i * 42, e, 5, 0, 7); c.fill(); }
-  }, [8, 6]);
-  const hull = new THREE.Mesh(new THREE.CylinderGeometry(HULL.r, HULL.r, LENGTH, 48, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI * 0.32),
+  }, [16, 6]);
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(HULL.r, HULL.r, LENGTH, 48, 48, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI * 0.32),
     new THREE.MeshStandardMaterial({ map: plates, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.5 }));
   hull.position.set(0, HULL.y, HULL.z); hull.receiveShadow = true; g.add(hull);
   // Frames: a deep web with a flange, fewer and heavier than the old hoops.
@@ -82,10 +84,10 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
     c.strokeStyle = 'rgba(3,4,5,.95)'; c.lineWidth = 5; for (const k of [0, 256]) { c.strokeRect(k, 0, 256, 512); c.strokeRect(0, k, 512, 256); }
     c.fillStyle = 'rgba(2,3,4,.9)'; for (let i = 0; i < 8; i++) for (const e of [14, 242, 270, 498]) { c.beginPath(); c.arc(16 + i * 32 + (i > 3 ? 16 : 0), e, 3, 0, 7); c.fill(); }
   }, [14, 14]);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: deck, roughness: 0.8, metalness: 0.3 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80, 60, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: deck, roughness: 0.8, metalness: 0.3 }));
   floor.position.y = F; floor.receiveShadow = true; g.add(floor);
-  const grid = (bar, hole) => painted(128, 128, (c) => { c.fillStyle = bar; c.fillRect(0, 0, 128, 128); c.fillStyle = hole; for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) c.fillRect(6 + x * 64, 6 + y * 32, 52, 18); }, [29, 4]);
-  const grate = new THREE.Mesh(new THREE.PlaneGeometry(2 * END, 4.6).rotateX(-Math.PI / 2),
+  const grid = (bar, hole) => painted(128, 128, (c) => { c.fillStyle = bar; c.fillRect(0, 0, 128, 128); c.fillStyle = hole; for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) c.fillRect(6 + x * 64, 6 + y * 32, 52, 18); }, [58, 4]);
+  const grate = new THREE.Mesh(new THREE.PlaneGeometry(2 * END, 4.6, 48, 1).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ map: grid('#171c1d', '#020304'), roughness: 0.72, metalness: 0.25, emissiveMap: grid('#000', '#fff'), emissive: '#0f5a40', emissiveIntensity: 0.16 }));
   grate.position.y = F + 0.012; grate.receiveShadow = true; g.add(grate);
   for (const z of [-2.36, 2.36]) iron.add(box(2 * END, 0.09, 0.12), '#2a2f31', place(0, F + 0.045, z));
@@ -134,6 +136,20 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
   [[-8.9, 0, -3.6, 0.5, 'dead'], [-8.1, 0, -4.1, 0.1, 'dead'], [-8.6, 0.86, -3.9, 0.3, 'code']].forEach(([x, y, z, turn, kind]) => monitor(place(x, F + 0.43 + y, z, 0.04, turn, y ? 0 : 0.03), 0.84, 0.66, kind, 0.7));
   // On the open deck at the right: a hatch with a worn yellow edge.
   paint.add(box(2.6, 0.03, 2.6), '#5d4d1c', place(9.4, F + 0.015, 2.6)).add(box(2.4, 0.04, 2.4), '#1a1e20', place(9.4, F + 0.02, 2.6));
+  // The way through, as in the tunnel at CERN: a painted line on the deck, and lamps that run on round the bend.
+  paint.add(box(2 * END, 0.012, 0.09), '#8f9a98', place(0, F + 0.008, 4.3));
+  for (let x = 15; x < END; x += 2.6) { iron.add(box(1.3, 0.1, 0.24), IRON, place(x, 2.6, -5.9)); lights.add(box(1.1, 0.05, 0.14), new THREE.Color('#bfe0ff').multiplyScalar(1.3), place(x, 2.53, -5.9)); }
+  for (let x = 13.5; x < END; x += 4.6) paint.add(tube(0.62, 3.6, 28).rotateZ(Math.PI / 2), '#1f4f80', place(x + 1.8, -0.9, -4.9)).add(box(0.5, 0.9, 0.7), '#5d4d1c', place(x + 1.8, F + 0.75, -4.9)) && iron.add(tube(0.5, 1, 24).rotateZ(Math.PI / 2), '#8a9296', place(x + 4.1, -0.9, -4.9));
+  { // Whoever works in that tunnel goes by bicycle. This one stands where its rider left it.
+    const on = (x, y, z, ...turn) => place(4.2, F, 3.3, 0, 0.1).multiply(place(x, y, z, ...turn)), BLUE = '#2f6ea8', DARK_ = '#0c0e10', w = 0.56;
+    const bar = (a, b, r = 0.035, color = BLUE) => { const p = new THREE.Vector3(...a, 0), q = new THREE.Vector3(...b, 0), d = q.clone().sub(p); paint.add(new THREE.CylinderGeometry(r, r, d.length(), 8), color, on((p.x + q.x) / 2, (p.y + q.y) / 2, 0, 0, 0, Math.atan2(-d.x, d.y))); };
+    const rear = [-0.9, w], front = [0.92, w], pedal = [-0.12, 0.5], seat = [-0.42, 1.35], head = [0.62, 1.38];
+    for (const [x, y] of [rear, front]) { rubber.add(new THREE.TorusGeometry(w - 0.03, 0.035, 8, 32), DARK_, on(x, y, 0)); iron.add(new THREE.TorusGeometry(w - 0.08, 0.018, 6, 32), '#8a9296', on(x, y, 0)).add(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 10).rotateX(Math.PI / 2), '#8a9296', on(x, y, 0));
+      for (let k = 0; k < 8; k++) iron.add(box(2 * (w - 0.08), 0.008, 0.008), '#6b7376', on(x, y, 0, 0, 0, k * Math.PI / 8)); }
+    bar(rear, pedal); bar(rear, seat, 0.025); bar(pedal, seat); bar(pedal, head); bar(seat, head); bar([0.56, 1.62], front, 0.03); bar(seat, [-0.48, 1.55], 0.025, DARK_); bar(pedal, [0.06, 0.3], 0.02, DARK_); bar([-0.3, 0.45], [-0.5, 0.02], 0.02, DARK_);
+    paint.add(box(0.42, 0.07, 0.2), DARK_, on(-0.5, 1.6, 0)); iron.add(new THREE.TorusGeometry(0.15, 0.025, 6, 20), '#8a9296', on(pedal[0], pedal[1], 0.06)); paint.add(tube(0.028, 0.8, 8).rotateX(Math.PI / 2), DARK_, on(0.52, 1.66, 0));
+    paint.add(box(0.5, 0.32, 0.42), '#3a4144', on(0.98, 1.36, 0)); lights.add(new THREE.SphereGeometry(0.035, 8, 6), new THREE.Color('#ff3a22'), on(-1.12, 1.0, 0));
+  }
   // A hoist on its beam at the right: it took the shell off the machine.
   iron.add(box(0.22, 0.3, 5), IRON, place(8.6, 4.7, -5.2)).add(box(0.5, 0.36, 0.6), '#5d4d1c', place(8.6, 4.4, -3.6)).add(tube(0.025, 2.6, 6), IRON, place(8.6, 2.95, -3.6))
     .add(box(0.3, 0.42, 0.16), '#5d4d1c', place(8.6, 1.5, -3.6)).add(new THREE.TorusGeometry(0.13, 0.035, 6, 14, 4.4), IRON, place(8.6, 1.17, -3.6, 0, 0, -0.6));
@@ -184,7 +200,7 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
 
   const glass = new THREE.ShaderMaterial({
     uniforms: { map: { value: letters }, time: { value: 0 } },
-    vertexShader: 'varying vec2 v; varying float n; void main() { v = uv; vec4 p = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); n = floor(p.x * 7.0 + p.y * 31.0); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    vertexShader: `${GLSL} varying vec2 v; varying float n; void main() { v = uv; vec4 p = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); n = floor(p.x * 7.0 + p.y * 31.0); gl_Position = projectionMatrix * viewMatrix * bent(modelMatrix * instanceMatrix * vec4(position, 1.0)); }`,
     fragmentShader: `uniform sampler2D map; uniform float time; varying vec2 v; varying float n; ${WAVE}
       void main() { vec2 at = vec2(v.x, 1.0 - v.y) * vec2(20.0, 13.0), id = floor(at); float col = id.x + n * 20.0; vec2 w = wave(col, id.y, time);
         float ink = texture2D(map, (vec2(col, -id.y - 1.0 + n) + vec2(fract(at.x), 1.0 - fract(at.y))) / vec2(${cols}.0, ${rows}.0)).r, d = distance(v, vec2(0.5));
@@ -238,6 +254,8 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
   ember.position.set(4.42, 1.5, -5.9); g.add(ember);
   for (const m of g.children) m.raycast = () => {};
 
+  const far = createScreens({ letters, WAVE, cols, rows, noise, HULL }); g.add(far.group);
+
   // EMP ------------------------------------------------------------------------
   // A charge builds in the grating, one front of cold light runs the length of the hold, and behind it the picture goes out: lit surfaces at
   // once, lamps and screens a moment later. It is one pass over the finished picture, so the machine itself is not touched.
@@ -261,7 +279,7 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
   const pulse = green[0], calm = { position: pulse.position.clone(), color: pulse.color.clone(), intensity: pulse.intensity, distance: pulse.distance };
   const emp = { phase: 'idle', t: 0, frozen: false, done: null, promise: null, back: null, span: [0, 1] };
   let watch = null, drawn = '', charge = 0;
-  const u = pass.uniforms, P = new THREE.Vector3(), Q = new THREE.Vector3(), toScreen = (v, camera) => { v.project(camera); return [(v.x + 1) / 2 * camera.aspect, (v.y + 1) / 2]; };
+  const u = pass.uniforms, P = new THREE.Vector3(), Q = new THREE.Vector3(), toScreen = (v, camera) => { v.z += bend(v.x); v.project(camera); return [(v.x + 1) / 2 * camera.aspect, (v.y + 1) / 2]; };
   const mark = (phase) => { emp.phase = phase; if (phase === 'idle') delete document.documentElement.dataset.emp; else document.documentElement.dataset.emp = phase; };
   // Where the front is on screen: measured along the rail as the camera sees it, bent a little, as a wave from far off would be.
   const depth = (x, y) => { const px = x - u.from.value.x, py = y - u.from.value.y, a = u.along.value, across = -px * a.y + py * a.x; return px * a.x + py * a.y + 0.16 * across * across; };
@@ -274,8 +292,8 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
   }
   // The point of the rail the front is at, so the light that travels with it is in the right place.
   function railAt(front, camera) {
-    let best = -END, least = Infinity;
-    for (let x = -END; x <= END; x += 0.5) { P.set(x, 0, 0).applyMatrix4(camera.matrixWorldInverse); if (P.z > -0.1) continue; const s = Math.abs(depth(...toScreen(P.set(x, 0, 0), camera)) - front); if (s < least) { least = s; best = x; } }
+    let best = -NEAR, least = Infinity;
+    for (let x = -NEAR; x <= NEAR; x += 0.5) { P.set(x, 0, 0).applyMatrix4(camera.matrixWorldInverse); if (P.z > -0.1) continue; const s = Math.abs(depth(...toScreen(P.set(x, 0, 0), camera)) - front); if (s < least) { least = s; best = x; } }
     return best;
   }
   function left(camera) { // how much of the picture the pass leaves where the standby light is
@@ -311,7 +329,7 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
     u.front.value = t < CHARGE ? -9 : front; u.flash.value = t < CHARGE || over > 0 ? 0 : Math.sin(Math.PI * Math.min(1, going * 1.15 + 0.08)) ** 0.5;
     u.power.value = t < CHARGE ? 1 - 0.3 * charge : 1 - smoothstep(over, 0, SETTLE); // the charge drains the lights a little, then nothing is left
     // The first green light becomes the pulse: it gathers at the head of the rail and runs through the rings.
-    const x = t < CHARGE ? -END * 0.55 : railAt(front, camera), strength = t < CHARGE ? charge * 0.5 : over > 0 ? 0 : u.flash.value;
+    const x = t < CHARGE ? -NEAR * 0.55 : railAt(front, camera), strength = t < CHARGE ? charge * 0.5 : over > 0 ? 0 : u.flash.value;
     pulse.position.set(lerp(calm.position.x, x, Math.min(1, t * 4)), lerp(calm.position.y, 0.1, Math.min(1, t * 4)), lerp(calm.position.z, 0, Math.min(1, t * 4)));
     pulse.color.copy(calm.color).lerp(COLD, Math.min(1, t * 3)); pulse.intensity = lerp(calm.intensity, 38, strength) * (over > 0 ? 0 : 1); pulse.distance = lerp(calm.distance, 11, Math.min(1, t * 3));
     mark(t < CHARGE ? 'charge' : over < SETTLE ? 'pulse' : 'dark');
@@ -319,7 +337,7 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
   }
 
   const api = {
-    group: g, pass,
+    group: g, pass, wall: far.words,
     // main.js tells where to look and what the machine says: () => ({ camera, inside, said, run, answer, upto })
     watch(fn) { watch = fn; },
     tick(t, seen, dt) {
@@ -328,7 +346,8 @@ export function createShip({ painted, noise, letters, WAVE, cols, rows }) {
       if (now) {
         if (now.inside && emp.phase !== 'idle') { const done = emp.done; reset(); done?.(); } // on the way in the ship is whole again
         const shown = now.said && now.run ? now : null, key = shown ? `${now.upto}|${now.answer}|${now.run.lens.join()}|${now.run.top.join()}` : '';
-        if (key !== drawn) { drawn = key; draw(shown); }
+        if (key !== drawn) { drawn = key; draw(shown); far.say(shown && (shown.upto ?? 11) === 11 ? shown.run : null, shown?.answer); }
+        far.tick(t, dt, 1 - 0.8 * seen);
         advance(dt, now.camera);
       }
       // Seen as code the room steps back, so the machine keeps its shape; warm light would read as the red of a ring there.
