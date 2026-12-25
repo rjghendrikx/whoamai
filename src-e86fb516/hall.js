@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { t } from './lang.js';
-import { mess } from './mess.js';
+import { doorstep, mess } from './mess.js';
 
 const PITCH = [1, 0.8], GLASS = [0.8, 0.6], CELL = [256, 192], RADIUS = 14;
 const FONT = '"Barlow Condensed", sans-serif';
@@ -210,7 +210,7 @@ export class Room extends Place {
     boards.wrapS = boards.wrapT = THREE.RepeatWrapping; boards.repeat.set(2.2, 2.2);
     add(new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: boards, roughness: 0.62 }), 0, -2, 0);
     const plaster = paper(512, 512, (c) => { c.fillStyle = '#4a5144'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 700; i++) { c.fillStyle = `rgba(${r() > 0.5 ? '90,98,80' : '30,36,28'},${r() * 0.12})`; c.beginPath(); c.ellipse(r() * 512, r() * 512, 5 + r() * 60, 5 + r() * 30, r() * 3, 0, 7); c.fill(); } });
-    add(new THREE.PlaneGeometry(12, 6), new THREE.MeshStandardMaterial({ map: plaster, roughness: 0.95 }), 0, 1, -1.9);
+    const wall = add(new THREE.PlaneGeometry(12, 6), new THREE.MeshStandardMaterial({ map: plaster, roughness: 0.95 }), 0, 1, -3.6);
     const desk = plastic('#3b4238', 0.45);
     add(new RoundedBoxGeometry(3.6, 0.06, 1.5, 2, 0.02), desk, 0.2, TOP - 0.03, 0.1);
     add(new RoundedBoxGeometry(1.2, 0.06, 2.4, 2, 0.02), desk, 2.1, TOP - 0.03, 1.0);
@@ -227,11 +227,6 @@ export class Room extends Place {
     this.panes = [this.pane, pane(1, second)]; second.updateMatrixWorld();
     add(new RoundedBoxGeometry(0.42, 0.95, 0.9, 3, 0.02), PLASTIC, 0.84, TOP + 0.475, -0.35, 0.06);
     for (const [y, c] of [[0.15, '#23261f'], [0.02, '#23261f']]) add(new THREE.BoxGeometry(0.32, 0.05, 0.01), plastic(c), 0.87, y - 0.05, 0.105, 0.06);
-    // Keyboard: every key its own block, a few pressed by habit.
-    add(new RoundedBoxGeometry(1.02, 0.05, 0.38, 3, 0.02), PLASTIC, -0.05, TOP + 0.03, 0.56, 0.05).rotation.x = 0.05;
-    const keys = new THREE.InstancedMesh(new RoundedBoxGeometry(0.046, 0.03, 0.046, 2, 0.008), plastic('#c9c6ab', 0.5), 16 * 5), m = new THREE.Object3D();
-    for (let i = 0; i < 80; i++) { const x = (i % 16) * 0.058 - 0.435, z = Math.floor(i / 16) * 0.06 - 0.12, a = 0.05; m.position.set(-0.05 + x * Math.cos(a) + z * Math.sin(a), TOP + 0.066 - z * 0.05, 0.56 - x * Math.sin(a) + z * Math.cos(a)); m.rotation.set(0.05, a, 0); m.updateMatrix(); keys.setMatrixAt(i, m.matrix); keys.setColorAt(i, new THREE.Color(i % 16 > 12 || i % 16 === 0 ? '#8f8d78' : '#c9c6ab')); }
-    s.add(keys);
     add(new RoundedBoxGeometry(0.12, 0.05, 0.2, 4, 0.024), PLASTIC, 0.68, TOP + 0.025, 0.55, -0.3);
     for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(0.42, 0.004, 0.56), plastic('#8c8d78', 0.9), -1.12 + r() * 0.12, TOP + 0.004 + i * 0.005, 0.32 + r() * 0.1, r() * 0.9 - 0.2);
     for (const [x, z] of [[0.55, 0.28], [-0.82, 0.66]]) add(new THREE.CylinderGeometry(0.12, 0.12, 0.004, 40), new THREE.MeshStandardMaterial({ color: '#9aa79a', roughness: 0.15, metalness: 0.9 }), x, TOP + 0.03, z);
@@ -242,6 +237,7 @@ export class Room extends Place {
     const cable = plastic('#23261f', 0.45), pale = plastic('#77786a', 0.5);
     for (let i = 0; i < 13; i++) { const x = -1.6 + r() * 3.4, z = 0.95 + r() * 1.7, end = [0.2, -0.3, 1.2, -1.2][i % 4];
       add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[end, TOP - 0.2, -0.75], [end + r() * 0.5 - 0.2, -1.6, -0.7], [x, -1.97, z - 0.9], [x + r() - 0.5, -1.96, z], [x + 1.4 * r() - 0.7, -1.97, z + 0.9], [x + 3 * r() - 1.5, -1.97, 4]].map((p) => new THREE.Vector3(...p))), 60, 0.012 + r() * 0.012, 7), i % 5 ? cable : pale, 0, 0, 0); }
+    const { door, visit } = doorstep(); s.add(door); this.doorway = [door, wall]; this.visit = visit; this.feet = 0; this.knocked = false;
     s.add(...mess(TOP, -2, r)); // last in the row of random numbers, so the rest stays where it was
     // An empty chair.
     add(new RoundedBoxGeometry(0.72, 0.1, 0.66, 4, 0.05), DARK, -0.35, -1.05, 1.5, 0.5); const rest = add(new RoundedBoxGeometry(0.66, 0.75, 0.09, 4, 0.045), DARK, -0.55, -0.55, 1.85, 0.5); rest.rotation.x = 0.12;
@@ -256,6 +252,7 @@ export class Room extends Place {
   }
   settle() {
     const wide = this.camera.aspect > 1, at = new THREE.Vector3(wide ? 0.32 : 0.05, wide ? -0.33 : -0.3, 0.1);
+    this.doorway[0].position.set(wide ? -0.68 : 1.4, -2, wide ? -3.58 : -7); this.doorway[1].position.z = wide ? -3.6 : -7.02; // where you can see it: between the lamp and the monitor, or over the monitor
     this.home.position.set(wide ? -1.35 : -0.85, wide ? 2.45 : 2.6, wide ? 2.95 : 3.6);
     this.home.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(this.home.position, at, new THREE.Vector3(0, 1, 0)));
   }
@@ -273,6 +270,7 @@ export class Room extends Place {
     this.image.needsUpdate = true;
   }
   tick(dt, t) {
+    const feet = this.knocked ? 1 : 0; if (this.feet !== feet) this.visit(this.feet = feet > this.feet ? Math.min(1, this.feet + dt / 0.35) : 0); // they come quickly
     this.material.uniforms.time.value = t; this.lamp.intensity = (3.4 + Math.sin(t * 9) * 0.1) * this.dim;
     const top = Math.floor(t / 1.7); if (top === this.top || !this.rows) return; this.top = top; // a new line now and then
     const c = this.canvas.getContext('2d'); c.fillStyle = '#000'; c.fillRect(1024, 0, 1024, 768); c.font = `500 40px ${FONT}`;

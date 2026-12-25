@@ -135,7 +135,7 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
   function start(again) {
     active = true; box.hidden = false; room.wake(0);
     if (again && told) { here = room; next = move = null; room.stand(); room.material.uniforms.through.value = 0; return desk(); } // back from the machine: your story is still there
-    told = false; path = []; doors = []; here = room; next = null; move = null; mode = 'type'; typed = 0;
+    told = false; path = []; doors = []; here = room; next = null; move = null; mode = 'type'; typed = 0; room.knocked = false;
     room.stand(); room.material.uniforms.through.value = 0; note.textContent = ''; tale.replaceChildren(); const look = button(t('Look into the screen', 'Kijk in het scherm'), enter, true); look.style.visibility = 'hidden'; buttons(look, skip()); // Skip keeps its place
   }
 
@@ -174,6 +174,7 @@ export async function createJourney({ renderer, canvas, reduced, machine, onOpen
       if (!reduced.matches && asked < command.length + 16) { room.write(command.slice(0, Math.floor(asked)), Math.sin(now * 7) > -0.3); return here; } // first the question, then the model's sentence
       const n = Math.floor(asked - command.length - 16);
       if (n >= data.text.length) { mode = 'desk'; buttons(button(t('Look into the screen', 'Kijk in het scherm'), enter, true), skip()); note.textContent = t('GPT-2, a real language model, finishes this sentence. What comes next?', 'GPT-2, een echt taalmodel, maakt deze zin af. Het leerde vooral Engels, dus de zin blijft Engels. Wat komt er?'); }
+      room.knocked = n > data.text.indexOf('Knock'); // somebody stands behind the door
       room.write(data.text.slice(0, n), Math.sin(now * 7) > -0.3);
     } else if (mode === 'desk' && here === room) room.write(text(), Math.sin(now * 7) > -0.3);
     if (luck && (luck.wait -= dt) <= 0) {

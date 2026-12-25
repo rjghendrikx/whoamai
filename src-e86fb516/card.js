@@ -40,8 +40,9 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   }
   let leaving = false, chosen = null; // the pulse at the end: everything goes dark, and you are back at the desk
   const seen = new Set(), done = () => !(here().ask || here().cut) || seen.has(stop), locked = () => !!here().cable;
-  let scene = 0;
-  function found() { if (done()) return; seen.add(stop); scene = element.querySelector('.scene')?.offsetHeight ?? 0; cheer(); render(); }
+  let scene = 0; // the height the text had: what takes its place keeps it, so the controls below do not move
+  const height = () => element.querySelector('.scene')?.offsetHeight ?? 0;
+  function found() { if (done()) return; seen.add(stop); scene ||= height(); cheer(); render(); }
   let moved = 0;
   // The head and the piece this stop is about.
   const home = () => ({ head: here().head ?? state.head, from: here().from ?? PROMPTS[here().prompt].tokens.length - 1 });
@@ -98,17 +99,18 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   function pulled(out, id) {
     if (locked()) return;
     if (id) part = id;
+    if (small()) scene ||= height();
     set({ out, focus: null, guess: true, upto: null });
   }
   function suspect(ring) {
     if (!fault || fault.found) return;
-    element.style.minHeight = `${element.offsetHeight}px`; // so Next does not slide under your finger
+    scene ||= height(); element.style.minHeight = `${element.offsetHeight}px`; // so Next does not slide under your finger
     tried = +ring.slice(1); fault.found = tried === +fault.ring.slice(1); view = 'tour'; part = null;
     set({ focus: null, hint: ring, ...(fault.found && { hidden: null }) }, { replay: fault.found }); render(); element.scrollTop = 0;
   }
   function newFault() {
     const rest = FAULTS.filter((f) => f !== fault.ring);
-    fault = { ring: rest[Math.floor(Math.random() * rest.length)], found: false }; tried = null;
+    fault = { ring: rest[Math.floor(Math.random() * rest.length)], found: false }; tried = null; scene = 0;
     set({ hidden: fault.ring, hint: null, out: {}, focus: null }, { replay: true });
   }
 
@@ -165,23 +167,24 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
   // One idea: the scene, what to do, and once it happened the sentence that names it.
   const saw = (s) => steady(s) && done() && (!s.snip || state.out[s.snip] > 0) && p(s.after, 'after'); // put back what you cut, and the sentence about it goes
   const steady = (s) => !!(s.dial || s.scrub || s.snip);
+  const held = (...what) => h('div', { className: 'scene', style: scene ? `min-height:${scene}px` : '' }, ...what.flat(2));
+  const onTop = (s) => small() && !!s.dial && Object.keys(state.out).length > 0; // on a phone what the cut did comes there too
   function idea(s) {
     if (s.cut) return lepel(s);
     // With the controls on the card itself nothing above them may move under your finger: the text stays and what you saw comes below, or on a phone it takes the text's place at the same height.
-    if (steady(s)) return [h('div', { className: 'scene', style: scene ? `min-height:${scene}px` : '' }, small() && saw(s) ? p(s.after, 'after') : [...s.text.map((line) => p(line)), p(s.ask, 'ask')])];
+    if (steady(s)) return [held(onTop(s) && h('div', { id: 'live' }), small() && saw(s) ? p(s.after, 'after') : [!onTop(s) && s.text.map((line) => p(line)), p(s.ask, 'ask')])];
     return done() ? [p(s.after.replace('{thing}', word(prompt().answer)), 'after')] : [...s.text.map((line) => p(line)), p(s.ask, 'ask')];
   }
   function faulty() {
     const top = shown() && word(shown().top[0][0]), n = tried + 1, first = +fault.ring.slice(1) + 1;
     const result = p(!fault.found ? t(`Block ${n} is healthy again. It still says ${top}.`, `Blok ${n} is weer gezond. Het zegt nog steeds ${top}.`)
         : t(`Block ${n} is healthy again, and ${word(prompt().answer)} is back. It was ${partName(fault.ring)}.`, `Blok ${n} is weer gezond, en ${word(prompt().answer)} is terug. Het was ${partName(fault.ring)}.`), 'after');
-    return [
-      ...(fault.found ? [result, p(t(`The guess first differed in block ${first}, and that is where the fault was. In a real model that is only a first clue. Researchers do put healthy parts into a faulty computation, to see what repairs it.`, `De gok week voor het eerst af in blok ${first}, en daar zat de fout. In een echt model is dat alleen een eerste aanwijzing. Onderzoekers doen dit echt: ze zetten een gezond stuk in een kapotte berekening en kijken of het antwoord terugkomt.`)), button(t('Hide another fault', 'Verstop een andere fout'), newFault, { className: 'do' })] : []),
-      h('div', { className: 'compare' }, h('b', {}, t('Healthy', 'Gezond')), steps(prompt().runs[''], t('Healthy machine', 'Gezonde machine')), h('b', {}, fault.found ? t('Repaired', 'Hersteld') : t('Broken', 'Kapot')), h('div', { id: 'live' })),
-      p(t('Put a healthy block back', 'Zet een gezond blok terug'), 'ask'),
-      h('div', { className: 'heads blocks', role: 'group', 'aria-label': t('Put a healthy block back', 'Zet een gezond blok terug') }, Array.from({ length: 12 }, (_, b) => button(b + 1, () => inspect(`a${b}`), { 'aria-pressed': tried === b, disabled: fault.found }))),
-      !fault.found && tried !== null && result,
-    ];
+    const story = fault.found && [result, p(t(`The guess first differed in block ${first}, and that is where the fault was. In a real model that is only a first clue. Researchers do put healthy parts into a faulty computation, to see what repairs it.`, `De gok week voor het eerst af in blok ${first}, en daar zat de fout. In een echt model is dat alleen een eerste aanwijzing. Onderzoekers doen dit echt: ze zetten een gezond stuk in een kapotte berekening en kijken of het antwoord terugkomt.`)), button(t('Hide another fault', 'Verstop een andere fout'), newFault, { className: 'do' })];
+    const compare = h('div', { className: 'compare' }, h('b', {}, t('Healthy', 'Gezond')), steps(prompt().runs[''], t('Healthy machine', 'Gezonde machine')), h('b', {}, fault.found ? t('Repaired', 'Hersteld') : t('Broken', 'Kapot')), h('div', { id: 'live' }));
+    const blocks = [p(t('Put a healthy block back', 'Zet een gezond blok terug'), 'ask'), h('div', { className: 'heads blocks', role: 'group', 'aria-label': t('Put a healthy block back', 'Zet een gezond blok terug') }, Array.from({ length: 12 }, (_, b) => button(b + 1, () => inspect(`a${b}`), { 'aria-pressed': tried === b, disabled: fault.found })))];
+    // On a phone the result takes the place of the text, at the same height. Once repaired both rows are the same and the buttons are dead: there the story gets the room.
+    if (small()) return fault.found ? [story, h('div', { id: 'live' })] : [held(tried === null ? here().text.map((line) => p(line)) : result), compare, blocks];
+    return [story, compare, blocks, !fault.found && tried !== null && result];
   }
   // Every ring as a button, for keyboards and thumbs.
   const rings = () => h('div', { className: 'rings', role: 'group', 'aria-label': t('Choose a ring', 'Kies een ring') }, ['a', 'm'].map((k) => [h('span', { className: k }, k === 'a' ? t('black: fetches', 'zwart: haalt op') : t('red: works on it', 'rood: verwerkt')), ...Array.from({ length: 12 }, (_, b) =>
@@ -221,12 +224,12 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     return [
       stop > 0 && chapters(),
       h('h1', {}, s.title),
-      ...(s.ask || s.cut ? idea(s) : (s.evidence && proof !== null) || fault?.found || (s.bench && small()) ? [] : s.text.map((line) => p(line))), // read by now; make room for the answer
+      ...(s.ask || s.cut ? idea(s) : (s.evidence && proof !== null) || fault?.found || ((s.bench || s.fault) && small()) ? [] : s.text.map((line) => p(line))), // read by now; make room for the answer
       ...(s.evidence ? [h('div', { className: 'options' }, s.evidence.map(([claim], i) => button(claim, () => { proof = i; render(); }, { 'aria-pressed': proof === i }))), proof !== null && p(s.evidence[proof][1])] : []),
-      ...(s.fault ? faulty() : []),
+      ...(s.fault ? faulty().flat() : []),
       ...(s.bench ? bench() : []),
       s.snip && !state.out[s.snip] && button(t('Cut it', 'Knip hem door'), () => pulled({ [s.snip]: 1 }), { className: 'do', id: 'snip' }),
-      ...(s.fault || s.bench || s.evidence ? [] : [s.dial && p(t('Cables cut', 'Kabels doorgeknipt'), 'result'), s.dial && dial(), s.scrub && h('div', { id: 'live' }), !small() && saw(s), !s.scrub && h('div', { id: 'live' })]),
+      ...(s.fault || s.bench || s.evidence ? [] : [s.dial && p(t('Cables cut', 'Kabels doorgeknipt'), 'result'), s.dial && dial(), s.scrub && h('div', { id: 'live' }), !small() && saw(s), !s.scrub && !onTop(s) && h('div', { id: 'live' })]),
       ...(deeper && s.more && done() ? s.more.map((line) => p(line, 'deep')) : []),
       h('div', { className: 'nav' },
         h('span', { className: 'count' }, stop && !(s.more && done()) ? s.part : ''),
@@ -263,7 +266,7 @@ export function createCard({ state, set, shown, enter, sheet, cheer, finale }) {
     if (!box) return;
     const odds = element.querySelector('#odds'); if (odds) odds.replaceChildren(...(shown() ? [word(prompt().answer), h('b', {}, percent(shown().p))] : []));
     const parts = view === 'part' ? (part === 'output' || Object.keys(state.out).length ? outcome() : [])
-      : fault?.found && Object.keys(state.out).length ? outcome() : s.fault ? [steps(shown(), t('This machine', 'Deze machine'))] : s.scrub && !Object.keys(state.out).length ? [LIVE.scrub()] : s.bench || Object.keys(state.out).length ? outcome() : [];
+      : fault?.found && Object.keys(state.out).length ? outcome() : s.fault ? [!(fault.found && small()) && steps(shown(), t('This machine', 'Deze machine'))] : s.scrub && !Object.keys(state.out).length ? [LIVE.scrub()] : s.bench || Object.keys(state.out).length ? outcome() : [];
     if (s.scrub && view === 'tour' && !Object.keys(state.out).length && box.querySelector('output')) { box.querySelector('output').textContent = (state.upto ?? 11) + 1; box.querySelector('input').value = state.upto ?? 11; return; }
     box.replaceChildren(...parts.filter(Boolean));
     element.querySelector('#also')?.replaceChildren(elsewhere());

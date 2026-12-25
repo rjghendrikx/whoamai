@@ -386,7 +386,8 @@ function resize() {
     code.pass.uniforms.size.value.set(w, h); code.pass.uniforms.cell.value = small ? 6.5 : 8;
   }
   camera.aspect = w / h;
-  camera.setViewOffset(w, h, -dx / 2, (dy - top) / 2, w, h);
+  const low = small && card.id() === 'bench' ? Math.min(dy, h * 0.73 - top) : dy; // at the workbench on a short phone the machine slips further behind the card, so its columns stay clear of the sentence
+  camera.setViewOffset(w, h, -dx / 2, (low - top) / 2, w, h);
   if (before.w !== free.w || before.h !== free.h) flyHome();
 }
 function home() {
